@@ -1,3 +1,5 @@
+import { DatePicker } from "@mui/x-date-pickers";
+import { format, parseISO, isValid } from "date-fns";
 import React, { useState, useEffect } from 'react';
 import {
     Box,
@@ -34,7 +36,7 @@ import {
     Person as PersonIcon,
     Edit as EditIcon,
     ArrowForward as ArrowForwardIcon,
-    CalendarToday as CalendarIcon,
+
     AccessTime as TimeIcon
 } from '@mui/icons-material';
 import { useRecoilState } from 'recoil';
@@ -81,12 +83,12 @@ export function PriceManagement() {
                     const val = childSnapshot.val();
                     const interval: IPriceTimeInterval = {
                         id: childSnapshot.key || undefined,
-                        begin: new Date(val.begin),
+                        begin: parseISO(val.begin.slice(0, 10)),
                         price: val.price,
                         userId: val.userId
                     };
                     if (val.end) {
-                        interval.end = new Date(val.end);
+                        interval.end = parseISO(val.end.slice(0, 10));
                     }
                     fetched.push(interval);
                 });
@@ -126,12 +128,12 @@ export function PriceManagement() {
         setIsLoading(true);
         try {
             const priceData: any = {
-                begin: new Date(newStartDate).toISOString(),
+                begin: newStartDate,
                 price: priceValue
             };
 
             if (!isPermanent && newEndDate) {
-                priceData.end = new Date(newEndDate).toISOString();
+                priceData.end = newEndDate;
             } else {
                 if (editingId) {
                     priceData.end = null; 
@@ -172,11 +174,11 @@ export function PriceManagement() {
         setNewPrice(interval.price.toString());
         
         // Format dates for input type="date" (YYYY-MM-DD)
-        const startDateStr = interval.begin.toISOString().split('T')[0];
+        const startDateStr = format(interval.begin, "yyyy-MM-dd");
         setNewStartDate(startDateStr);
         
         if (interval.end) {
-            const endDateStr = interval.end.toISOString().split('T')[0];
+            const endDateStr = format(interval.end, "yyyy-MM-dd");
             setNewEndDate(endDateStr);
             setIsPermanent(false);
         } else {
@@ -507,6 +509,11 @@ export function PriceManagement() {
                         <Typography variant="h2" color="primary.main" fontWeight={800}>
                             {newPrice ? `${parseFloat(newPrice).toLocaleString('fr-FR')} €` : '0 €'}
                         </Typography>
+                        <Typography>{getUserEmail(selectedUserId)} · {selectedUserId ? "Prioritaire sur le tarif général" : "Applicable sans tarif individuel"}</Typography>
+                        <Typography>
+                            {newStartDate ? "Du " + formatDate(parseISO(newStartDate)) : "Début à préciser"}
+                            {isPermanent ? " · sans date de fin" : newEndDate ? " au " + formatDate(parseISO(newEndDate)) + " inclus" : " · fin à préciser"}
+                        </Typography>
                     </Box>
                 }
                 primaryAction={{
@@ -516,76 +523,6 @@ export function PriceManagement() {
                     loading: isLoading
                 }}
             >
-                <ModalSection title="Montant">
-                    <TextField
-                        label="Prix par heure"
-                        type="number"
-                        value={newPrice}
-                        onChange={(e) => setNewPrice(e.target.value)}
-                        fullWidth
-                        InputProps={{
-                            startAdornment: (
-                                <InputAdornment position="start">
-                                    <EuroIcon color="action" />
-                                </InputAdornment>
-                            ),
-                        }}
-                    />
-                </ModalSection>
-
-                <ModalSection title="Période">
-                    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                        <TextField
-                            label="Date de début"
-                            type="date"
-                            value={newStartDate}
-                            onChange={(e) => setNewStartDate(e.target.value)}
-                            fullWidth
-                            InputLabelProps={{ shrink: true }}
-                            InputProps={{
-                                startAdornment: (
-                                    <InputAdornment position="start">
-                                        <CalendarIcon color="action" />
-                                    </InputAdornment>
-                                ),
-                            }}
-                        />
-                        
-                        <Box>
-                            <TextField
-                                label="Date de fin"
-                                type="date"
-                                value={newEndDate}
-                                onChange={(e) => setNewEndDate(e.target.value)}
-                                fullWidth
-                                disabled={isPermanent}
-                                InputLabelProps={{ shrink: true }}
-                                InputProps={{
-                                    startAdornment: (
-                                        <InputAdornment position="start">
-                                            <CalendarIcon color="action" />
-                                        </InputAdornment>
-                                    ),
-                                    inputProps: { min: newStartDate }
-                                }}
-                            />
-                            <FormControlLabel
-                                sx={{ mt: 1, ml: 0 }}
-                                control={
-                                    <Checkbox
-                                        checked={isPermanent}
-                                        onChange={(e) => setIsPermanent(e.target.checked)}
-                                        color="primary"
-                                        size="small"
-                                        sx={{ p: 0.5, mr: 0.5 }}
-                                    />
-                                }
-                                label={<Typography variant="body2" color="text.secondary">Ce tarif est permanent (en cours)</Typography>}
-                            />
-                        </Box>
-                    </Box>
-                </ModalSection>
-
                 <ModalSection title="Attribution">
                     <TextField
                         select
@@ -612,6 +549,60 @@ export function PriceManagement() {
                         ))}
                     </TextField>
                 </ModalSection>
+                <ModalSection title="Montant">
+                    <TextField
+                        label="Prix par heure"
+                        type="number"
+                        value={newPrice}
+                        onChange={(e) => setNewPrice(e.target.value)}
+                        fullWidth
+                        InputProps={{
+                            startAdornment: (
+                                <InputAdornment position="start">
+                                    <EuroIcon color="action" />
+                                </InputAdornment>
+                            ),
+                        }}
+                    />
+                </ModalSection>
+
+                <ModalSection title="Période">
+                    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                        <DatePicker
+                            label="Date de début"
+                            format="dd/MM/yyyy"
+                            value={newStartDate ? parseISO(newStartDate) : null}
+                            onChange={date => setNewStartDate(date && isValid(date) ? format(date, "yyyy-MM-dd") : "")}
+                            slotProps={{textField: {fullWidth: true}}}
+
+                        />
+                        
+                        <Box>
+                            <DatePicker
+                                label="Date de fin"
+                                format="dd/MM/yyyy"
+                                value={newEndDate ? parseISO(newEndDate) : null}
+                                onChange={date => setNewEndDate(date && isValid(date) ? format(date, "yyyy-MM-dd") : "")}
+                                slotProps={{textField: {fullWidth: true}}}
+                                disabled={isPermanent} minDate={newStartDate ? parseISO(newStartDate) : undefined}
+                            />
+                            <FormControlLabel
+                                sx={{ mt: 1, ml: 0 }}
+                                control={
+                                    <Checkbox
+                                        checked={isPermanent}
+                                        onChange={(e) => setIsPermanent(e.target.checked)}
+                                        color="primary"
+                                        size="small"
+                                        sx={{ p: 0.5, mr: 0.5 }}
+                                    />
+                                }
+                                label={<Typography variant="body2" color="text.secondary">Ce tarif est permanent (en cours)</Typography>}
+                            />
+                        </Box>
+                    </Box>
+                </ModalSection>
+
             </StandardModal>
         </Box>
     );

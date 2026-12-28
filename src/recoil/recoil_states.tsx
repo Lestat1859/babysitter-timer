@@ -3,10 +3,7 @@ import {IBabySitting} from "../interfaces/IBabySitting";
 import {IBabysittingFilter} from "../interfaces/IBabysittingFilter";
 import {IPriceTimeInterval} from "../interfaces/IPriceTimeInterval";
 import {IAuth, defaultAuth} from "../interfaces/IAuth";
-import {Duration} from "date-fns";
-import {formatDurationsInHours, sumDurations} from "../utils/dates";
-// Import removed to address unused import warning
-import {getPriceFromPriceIntervalsAndDate, roundTwoDecimals} from "../utils/price";
+import {getPriceFromPriceIntervalsAndDate} from "../utils/price";
 
 const defaultBabysittingFilter:IBabysittingFilter = {
     id:'',
@@ -56,7 +53,7 @@ const userRoleSelector = selector({
 
 const filteredBabySittingState = selector({
     key: "filteredBabySittingState",
-    get : async ({get})=>{
+    get: ({get})=>{
         let listBabySittings:IBabySitting[]  = get(babysittingState);
 
         const filteredList:IBabysittingFilter = get(babysittingFilterState)
@@ -66,7 +63,7 @@ const filteredBabySittingState = selector({
                 listBabySittings = listBabySittings.filter((babysitting)=>babysitting.arrivalDate.getMonth()+1===filteredList.month)
             }
         }
-        return listBabySittings.sort((babySittingA:any, babySittingB:any)=>babySittingB.arrivalDate-babySittingA.arrivalDate)
+        return [...listBabySittings].sort((babySittingA:any, babySittingB:any)=>babySittingB.arrivalDate-babySittingA.arrivalDate)
     }
 });
 
@@ -77,13 +74,9 @@ const babysittingStatsState = selector({
         const listBabySittings:IBabySitting[] = get(filteredBabySittingState);
         
         const totalBabySittings:number = listBabySittings.length;
-        const totalBabysittingDurations:Duration = sumDurations(listBabySittings.map( (babySitting) =>
-        {return babySitting.duration}));
-        const totalBabySittingHours = formatDurationsInHours(totalBabysittingDurations);
+        let totalMilliseconds = 0;
+        const sessionsGroupedByUserAndPrice: Record<string, { minutes: number, price: number, person: string }> = {};
 
-        // Group sessions by User and Price to preserve "sum durations then round" logic
-        const sessionsGroupedByUserAndPrice: Record<string, { duration: Duration[], price: number }> = {};
-        
         listBabySittings.forEach(session => {
             const price = getPriceFromPriceIntervalsAndDate(
                 priceIntervals,
@@ -95,22 +88,26 @@ const babysittingStatsState = selector({
             const key = `${session.userId || 'default'}_${price}`;
             
             if (!sessionsGroupedByUserAndPrice[key]) {
-                sessionsGroupedByUserAndPrice[key] = { duration: [], price: price };
+                sessionsGroupedByUserAndPrice[key] = { minutes: 0, price, person: session.userEmail || session.userId || "Sans nom" };
             }
-            sessionsGroupedByUserAndPrice[key].duration.push(session.duration);
+            const elapsed = session.departureDate.getTime() - session.arrivalDate.getTime();
+            // La facturation historique ignore les secondes de chaque garde.
+            sessionsGroupedByUserAndPrice[key].minutes += Math.floor(elapsed / 60_000);
+            totalMilliseconds += elapsed;
         });
         
-        let totalAmount = 0;
-        
-        Object.values(sessionsGroupedByUserAndPrice).forEach(group => {
-            const totalDurationForGroup = sumDurations(group.duration);
-            const totalHoursForGroup = formatDurationsInHours(totalDurationForGroup);
-            totalAmount += totalHoursForGroup * group.price;
+        const totalBabySittingHours = totalMilliseconds / 3_600_000;
+        let totalCents = 0;
+        const billing = Object.values(sessionsGroupedByUserAndPrice).map(group => {
+            const hours = Math.ceil(group.minutes / 60);
+            const subtotalCents = hours * Math.round(group.price * 100);
+            totalCents += subtotalCents;
+            const subtotal = subtotalCents / 100;
+            return {person: group.person, hours, price: group.price, subtotal};
         });
-        
-        totalAmount = roundTwoDecimals(totalAmount);
+        const totalAmount = totalCents / 100;
 
-        return {totalBabySittings, totalBabySittingHours, totalAmount};
+        return {totalBabySittings, totalBabySittingHours, totalAmount, billing};
     }
 })
 

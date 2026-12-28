@@ -128,6 +128,7 @@ function AuthContainer() {
                         email: user.email || "",
                         role: 'user',
                         isActive: false,
+                        pending: true,
                         createdBy: user.uid
                     });
                     toast.success(`Compte créé avec succès! Votre compte est en attente de validation par un administrateur.`);

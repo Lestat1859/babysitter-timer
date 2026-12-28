@@ -48,10 +48,10 @@ import FloatingActionButton from '../common/FloatingActionButton';
 import { StandardModal, ModalSection } from '../common/StandardModal';
 import { IAuthorizedUser } from '../../interfaces/IAuthorizedUser';
 import { 
+    approvePendingUser,
     getAllAuthorizedUsers, 
     updateAuthorizedUser, 
     deleteAuthorizedUser,
-    toggleUserActiveStatus,
     createAuthorizedUser
 } from '../../services/AuthorizedUsersService';
 import { firebaseAuth } from '../../utils/firebase';
@@ -88,7 +88,7 @@ export function AdminPanel() {
         setLoadError(null);
         try {
             const loadedUsers = await getAllAuthorizedUsers();
-            setUsers(loadedUsers);
+            setUsers(loadedUsers.sort((a,b) => Number(!!b.pending) - Number(!!a.pending)));
             
             if (loadedUsers.length === 0) {
                 setLoadError('no-users');
@@ -274,7 +274,7 @@ export function AdminPanel() {
                     '& > *': { width: { xs: '100%', md: 'calc(50% - 8px)', lg: 'calc(33.333% - 11px)' } }
                 }}>
                     {users.map((user) => (
-                        <Card key={user.uid} sx={{ opacity: user.isActive ? 1 : 0.6 }}>
+                        <Card key={user.uid} sx={{ opacity: user.isActive || user.pending ? 1 : 0.6 }}>
                             <CardContent>
                                 <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
                                     <Avatar sx={{ bgcolor: user.role === 'admin' ? 'primary.main' : 'grey.500', mr: 2 }}>
@@ -286,15 +286,15 @@ export function AdminPanel() {
                                         </Typography>
                                         <Box sx={{ display: 'flex', gap: 1 }}>
                                             <Chip 
-                                                label={user.role === 'admin' ? 'Admin' : 'User'} 
+                                                label={user.role === 'admin' ? 'Admin' : 'Utilisateur'}
                                                 size="small"
                                                 color={user.role === 'admin' ? 'primary' : 'default'}
                                                 icon={user.role === 'admin' ? <AdminIcon /> : <UsersIcon />}
                                             />
                                             <Chip 
-                                                label={user.isActive ? 'Actif' : 'Inactif'} 
+                                                label={user.isActive ? 'Actif' : user.pending ? 'En attente' : 'Désactivé'}
                                                 size="small"
-                                                color={user.isActive ? 'success' : 'error'}
+                                                color={user.isActive ? 'success' : user.pending ? 'warning' : 'error'}
                                             />
                                         </Box>
                                     </Box>
@@ -306,6 +306,16 @@ export function AdminPanel() {
                                     </IconButton>
                                 </Box>
                                 
+                                {user.pending && <Button onClick={async () => {
+                                    try {
+                                        const approved = await approvePendingUser(user.uid);
+                                        await loadUsers();
+                                        if (approved) showSnackbar('Accès utilisateur accordé', 'success');
+                                        else showSnackbar('Cette demande n’est plus en attente.', 'error');
+                                    } catch {
+                                        showSnackbar('Impossible de valider la demande', 'error');
+                                    }
+                                }}>Approuver comme utilisateur</Button>}
                                 <Typography variant="caption" color="text.secondary" display="block">
                                     Créé le: {formatDate(user.createdAt)}
                                 </Typography>
@@ -360,7 +370,7 @@ export function AdminPanel() {
                     <CardContent sx={{ textAlign: 'center' }}>
                         <DisableIcon color="warning" sx={{ fontSize: 40, mb: 1 }} />
                         <Typography variant="h4" color="warning">
-                            {users.filter(u => !u.isActive).length}
+                            {users.filter(u => !u.isActive && !u.pending).length}
                         </Typography>
                         <Typography variant="body2" color="text.secondary">
                             Utilisateurs désactivés
@@ -368,6 +378,18 @@ export function AdminPanel() {
                     </CardContent>
                 </Card>
                 
+                <Card>
+                    <CardContent sx={{ textAlign: 'center' }}>
+                        <UsersIcon color="warning" />
+                        <Typography variant="h4" color="warning">
+                            {users.filter(u => u.pending).length}
+                        </Typography>
+                        <Typography variant="body2" color="text.secondary">
+                            Demandes en attente
+                        </Typography>
+                    </CardContent>
+                </Card>
+
                 <Card>
                     <CardContent sx={{ textAlign: 'center' }}>
                         <SecurityIcon color="info" sx={{ fontSize: 40, mb: 1 }} />
@@ -460,7 +482,7 @@ export function AdminPanel() {
                         {[
                             { id: 'users' as const, label: 'Utilisateurs', icon: <UsersIcon /> },
                             { id: 'stats' as const, label: 'Statistiques', icon: <StatsIcon /> },
-                            { id: 'settings' as const, label: 'Paramètres', icon: <SettingsIcon /> }
+                            { id: 'settings' as const, label: 'Tarifs', icon: <SettingsIcon /> }
                         ].map(tab => (
                             <Button
                                 key={tab.id}
@@ -496,7 +518,7 @@ export function AdminPanel() {
                     {[
                         { id: 'users' as const, label: 'Utilisateurs', icon: <UsersIcon /> },
                         { id: 'stats' as const, label: 'Stats', icon: <StatsIcon /> },
-                        { id: 'settings' as const, label: 'Paramètres', icon: <SettingsIcon /> }
+                        { id: 'settings' as const, label: 'Tarifs', icon: <SettingsIcon /> }
                     ].map(tab => (
                         <Button
                             key={tab.id}
@@ -556,7 +578,7 @@ export function AdminPanel() {
                                 <Typography variant="caption" color="text.secondary">Rôle</Typography>
                                 <Box sx={{ mt: 0.5 }}>
                                     <Chip
-                                        label={editUserDialog.localRole === 'admin' ? 'Admin' : 'User'}
+                                        label={editUserDialog.localRole === 'admin' ? 'Admin' : 'Utilisateur'}
                                         color={editUserDialog.localRole === 'admin' ? 'primary' : 'default'}
                                         size="small"
                                     />

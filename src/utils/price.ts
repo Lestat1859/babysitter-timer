@@ -1,10 +1,11 @@
+import { endOfDay } from "date-fns";
 import {IPriceTimeInterval} from "../interfaces/IPriceTimeInterval";
 
 function getPriceFromPriceIntervalsAndDate(priceIntervals:IPriceTimeInterval[], date:number, userId?: string) {
     // Find all intervals matching the date
     const validIntervals = priceIntervals.filter((interval: IPriceTimeInterval) => {
         const isAfterStart = date >= interval.begin.valueOf();
-        const isBeforeEnd = !interval.end || date <= interval.end.valueOf();
+        const isBeforeEnd = !interval.end || date <= endOfDay(interval.end).valueOf();
         return isAfterStart && isBeforeEnd;
     });
 
@@ -26,13 +27,4 @@ function getPriceFromPriceIntervalsAndDate(priceIntervals:IPriceTimeInterval[], 
     }
 }
 
-function roundTwoDecimals(value:number) {
-    const intermediateValue = value * 100;
-    const roundedValue = Math.ceil(intermediateValue) / 100;
-    return roundedValue;
-}
-
-
-
-
-export {getPriceFromPriceIntervalsAndDate,roundTwoDecimals}
+export { getPriceFromPriceIntervalsAndDate };

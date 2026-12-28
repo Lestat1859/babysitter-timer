@@ -18,9 +18,9 @@ import {
 import { useUserRole } from "../../hooks/useUserRole";
 
 function BabySittingStats() {
-    const { totalBabySittings, totalBabySittingHours, totalAmount } = useRecoilValue(babysittingStatsState);
+    const { totalBabySittings, totalBabySittingHours, totalAmount, billing } = useRecoilValue(babysittingStatsState);
     const { isAdmin } = useUserRole();
-    const averageHours = totalBabySittings > 0 ? parseFloat((totalBabySittingHours / totalBabySittings).toFixed(2)) : 0;
+    const averageHours = totalBabySittings > 0 ? totalBabySittingHours / totalBabySittings : 0;
     
     // Adjust column width based on role
     // If admin, 4 columns (25%). If not, 3 columns (33.33%)
@@ -28,9 +28,8 @@ function BabySittingStats() {
 
     // Format hours and minutes for display
     const formatHoursMinutes = (hours: number) => {
-        const wholeHours = Math.floor(hours);
-        const minutes = Math.round((hours - wholeHours) * 60);
-        return `${wholeHours}h ${minutes}m`;
+        const minutes = Math.round(hours * 60);
+        return `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, "0")}`;
     };
 
     // Only render if there are babysittings
@@ -117,7 +116,7 @@ function BabySittingStats() {
                                         Durée Totale
                                     </Typography>
                                     <Typography variant="h6" fontWeight="bold">
-                                        {totalBabySittingHours} heures
+                                        {formatHoursMinutes(totalBabySittingHours)}
                                     </Typography>
                                 </Box>
                             </Box>
@@ -154,6 +153,11 @@ function BabySittingStats() {
                                         <Typography variant="h6" fontWeight="bold">
                                             {totalAmount} €
                                         </Typography>
+                                        {billing.map((line, index) => (
+                                            <Typography variant="body2" key={index} sx={{overflowWrap: "anywhere"}}>
+                                                {line.person} · {line.hours} h facturées à {line.price} €/h = {line.subtotal} €
+                                            </Typography>
+                                        ))}
                                     </Box>
                                 </Box>
                             </Box>

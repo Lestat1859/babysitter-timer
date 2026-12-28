@@ -1,4 +1,5 @@
-import React, {useEffect, useState} from 'react';
+import { deletionQuestion } from "./sessionSummary";
+import React, {useState} from 'react';
 import {Duration} from "date-fns";
 import {calculateDurationBetweenTwoDates} from '../../utils/dates'
 import {useNavigate, useParams} from "react-router-dom";
@@ -49,10 +50,7 @@ import {
 
 function Babysitting() {
     const emptyDuration: Duration = { years: 0, months: 0, days: 0, hours: 0, minutes: 0, seconds: 0 };
-    const [duration, setDuration] = useState<Duration>(emptyDuration);
-    const [arrivalDate, setArrivalDate] = useState<Date>(new Date());
-    const [departureDate, setDepartureDate] = useState<Date>(new Date());
-    const [dateError, setDateError] = useState<string | null>(null);
+
     const [isSaving, setIsSaving] = useState(false);
     const [isDeleting, setIsDeleting] = useState(false);
     const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
@@ -63,9 +61,24 @@ function Babysitting() {
     const theme = useTheme();
     const isEditMode = idBabysitting !== undefined;
 
+    const session = babySittings.find(item => item.id === idBabysitting);
+    const [arrivalDate, setArrivalDate] = useState(() => session?.arrivalDate ?? new Date(new Date().setSeconds(0, 0)));
+    const [departureDate, setDepartureDate] = useState(session?.departureDate ?? arrivalDate);
+    const [invalidFields, setInvalidFields] = useState<Record<string, boolean>>({});
+    const dateError = Object.values(invalidFields).some(Boolean)
+        ? "Complétez les dates et les horaires."
+        : departureDate.getTime() - arrivalDate.getTime() >= 60_000 ? null : "Le départ doit être après l’arrivée d’au moins une minute. Pour une garde de nuit, sélectionnez le lendemain.";
+    const duration = dateError ? emptyDuration : calculateDurationBetweenTwoDates(arrivalDate, departureDate);
+
+    if (isEditMode && !session) {
+        return <Card sx={{ p: 3 }}><h1>Garde introuvable</h1>
+            <Button onClick={() => navigate("/", { replace: true })}>Retour à la liste</Button>
+        </Card>;
+    }
+
     function handleReturn() {
         logEvent(fireBaseAnalytics, "babysitting_button_back");
-        navigate(-1);
+        navigate("/", { replace: true });
     }
 
     function handleSave(){
@@ -75,13 +88,6 @@ function Babysitting() {
         if (dateError) {
             toast.error(`Erreur : ${dateError}`);
             return;
-        }
-
-        // Prevent saving if duration is zero
-        if (duration.years === 0 && duration.months === 0 && duration.days === 0 && 
-            duration.hours === 0 && duration.minutes === 0 && duration.seconds === 0) {
-             toast.error("La durée doit être supérieure à 0.");
-             return;
         }
 
         setIsSaving(true);
@@ -111,7 +117,7 @@ function Babysitting() {
             setBabySittings(babySittings.filter((babySitting) => babySitting.id !== idBabySittingToDelete));
             console.log('✅ [DEBUG] State local mis à jour');
             toast.success("Session supprimée avec succès !");
-            navigate(-1);
+            navigate("/", { replace: true });
         } catch (error) {
             console.error("❌ [DEBUG] Erreur lors de la suppression:", error);
             toast.error("Erreur lors de la suppression de la session.");
@@ -134,7 +140,7 @@ function Babysitting() {
             await addBabySittingToFireBase(babySitting, auth);
             setBabySittings([...babySittings, babySitting]);
             toast.success("Session ajoutée avec succès !");
-            navigate(-1);
+            navigate("/", { replace: true });
         } catch (error) {
             console.error("Error adding babysitting:", error);
             toast.error("Erreur lors de l'ajout de la session.");
@@ -164,7 +170,7 @@ function Babysitting() {
             await updateBabySittingToFireBase(babySitting, auth);
             setBabySittings(babySitingsUpdated);
             toast.success("Session mise à jour avec succès !");
-            navigate(-1);
+            navigate("/", { replace: true });
         } catch (error) {
             console.error("Error updating babysitting:", error);
             toast.error("Erreur lors de la mise à jour de la session.");
@@ -173,142 +179,21 @@ function Babysitting() {
         }
     }
 
-    // Handler for Arrival Date changes
-    function handleArrivalDateChange(date: Date | null) {
-        if (date) {
-            // Create a new date with the same time as the current arrivalDate
-            const newDate = new Date(date);
-            newDate.setHours(arrivalDate.getHours(), arrivalDate.getMinutes(), 0, 0);
-            
-            // Update arrival date
-            setArrivalDate(newDate);
-            
-            // Clear error if arrival change might fix it and departure is now valid
-            if (departureDate >= newDate) {
-                setDateError(null);
-                setDuration(calculateDurationBetweenTwoDates(newDate, departureDate));
-            } else {
-                // Departure is now invalid relative to new arrival
-                // Let's reset departure date to match arrival date but keep departure time
-                const newDepartureDate = new Date(newDate);
-                newDepartureDate.setHours(departureDate.getHours(), departureDate.getMinutes(), 0, 0);
-                
-                // If the new departure time is still before arrival, set it to arrival time
-                if (newDepartureDate < newDate) {
-                    newDepartureDate.setHours(newDate.getHours(), newDate.getMinutes(), 0, 0);
-                }
-                
-                setDepartureDate(newDepartureDate);
-                setDateError(null); // Clear error as user needs to re-validate departure
-                setDuration(calculateDurationBetweenTwoDates(newDate, newDepartureDate));
-            }
-        }
+    function changeField(field: string, current: Date, setDate: (value: Date) => void, time: boolean) {
+        return (value: Date | null) => {
+            const invalid = !value || !Number.isFinite(value.getTime());
+            setInvalidFields(previous => ({ ...previous, [field]: invalid }));
+            if (!value || invalid) return;
+            const next = new Date(current);
+            if (time) next.setHours(value.getHours(), value.getMinutes(), 0, 0);
+            else next.setFullYear(value.getFullYear(), value.getMonth(), value.getDate());
+            setDate(next);
+        };
     }
-    
-    // Handler for Arrival Time changes
-    function handleArrivalTimeChange(date: Date | null) {
-        if (date) {
-            // Create a new date with the current arrival date but new time
-            const newDate = new Date(arrivalDate);
-            newDate.setHours(date.getHours(), date.getMinutes(), 0, 0);
-            
-            // Update arrival date
-            setArrivalDate(newDate);
-            
-            // Clear error if arrival change might fix it and departure is now valid
-            if (departureDate >= newDate) {
-                setDateError(null);
-                setDuration(calculateDurationBetweenTwoDates(newDate, departureDate));
-            } else {
-                // Departure is now invalid relative to new arrival time
-                // If it's the same day, adjust departure time to be at least arrival time
-                if (departureDate.getDate() === newDate.getDate() && 
-                    departureDate.getMonth() === newDate.getMonth() && 
-                    departureDate.getFullYear() === newDate.getFullYear()) {
-                    
-                    const newDepartureDate = new Date(departureDate);
-                    newDepartureDate.setHours(newDate.getHours(), newDate.getMinutes(), 0, 0);
-                    setDepartureDate(newDepartureDate);
-                    setDateError(null);
-                    setDuration(calculateDurationBetweenTwoDates(newDate, newDepartureDate));
-                } else {
-                    setDateError("La date/heure de départ ne peut pas être antérieure à la date/heure d'arrivée.");
-                }
-            }
-        }
-    }
-
-    // Handler for Departure Date changes
-    function handleDepartureDateChange(date: Date | null) {
-        if (date) {
-            // Create a new date with the same time as the current departureDate
-            const newDate = new Date(date);
-            newDate.setHours(departureDate.getHours(), departureDate.getMinutes(), 0, 0);
-            
-            // Ensure departure is not before arrival
-            if (newDate < arrivalDate) {
-                // If the date is before arrival date, keep the same date but adjust time
-                if (date.getDate() < arrivalDate.getDate() || 
-                    date.getMonth() < arrivalDate.getMonth() || 
-                    date.getFullYear() < arrivalDate.getFullYear()) {
-                    
-                    setDateError("La date de départ ne peut pas être antérieure à la date d'arrivée.");
-                    // Do not update departureDate or duration if invalid
-                    return;
-                }
-                
-                // If it's the same day but time is before arrival, set time to arrival time
-                newDate.setHours(arrivalDate.getHours(), arrivalDate.getMinutes(), 0, 0);
-            }
-            
-            setDateError(null); // Clear error message
-            setDepartureDate(newDate);
-            setDuration(calculateDurationBetweenTwoDates(arrivalDate, newDate));
-        }
-    }
-    
-    // Handler for Departure Time changes
-    function handleDepartureTimeChange(date: Date | null) {
-        if (date) {
-            // Create a new date with the current departure date but new time
-            const newDate = new Date(departureDate);
-            newDate.setHours(date.getHours(), date.getMinutes(), 0, 0);
-            
-            // Ensure departure is not before arrival
-            if (newDate < arrivalDate) {
-                setDateError("L'heure de départ ne peut pas être antérieure à l'heure d'arrivée.");
-                // Do not update departureDate or duration if invalid
-            } else {
-                setDateError(null); // Clear error message
-                setDepartureDate(newDate);
-                setDuration(calculateDurationBetweenTwoDates(arrivalDate, newDate));
-            }
-        }
-    }
-
-    useEffect(() => {
-        // Initial calculation or when editing
-        if (isEditMode) {
-            const babysitting = babySittings.find((element) => element.id === idBabysitting);
-            if (babysitting !== undefined) {
-                setArrivalDate(babysitting.arrivalDate);
-                setDepartureDate(babysitting.departureDate);
-                setDuration(calculateDurationBetweenTwoDates(babysitting.arrivalDate, babysitting.departureDate))
-            }
-        } else {
-             // For new entries, calculate initial duration if dates are valid
-             if (departureDate >= arrivalDate) {
-                 setDuration(calculateDurationBetweenTwoDates(arrivalDate, departureDate));
-             } else {
-                 setDuration(emptyDuration);
-             }
-        }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
 
     // Format hours and minutes for display
     const formatDuration = () => {
-        const hours = duration.hours || 0;
+        const hours = dateError ? 0 : Math.floor((departureDate.getTime() - arrivalDate.getTime()) / 3600000);
         const minutes = duration.minutes || 0;
         
         return `${hours}h ${minutes}min`;
@@ -396,23 +281,6 @@ function Babysitting() {
                     <Typography variant="h3" color="primary.main" fontWeight="bold">
                         {formatDuration()}
                     </Typography>
-                    {dateError && (
-                        <Typography 
-                            color="error" 
-                            variant="body2" 
-                            sx={{ 
-                                mt: 1, 
-                                px: 2,
-                                py: 1,
-                                borderRadius: 1,
-                                bgcolor: alpha(theme.palette.error.main, 0.1),
-                                border: `1px solid ${alpha(theme.palette.error.main, 0.2)}`,
-                                display: 'inline-block'
-                            }}
-                        >
-                            {dateError}
-                        </Typography>
-                    )}
                 </Box>
 
                 {/* Date and Time Inputs */}
@@ -442,7 +310,7 @@ function Babysitting() {
                                         </Typography>
                                         <DatePicker
                                             value={arrivalDate}
-                                            onChange={handleArrivalDateChange}
+                                            onChange={changeField("ArrivalDate", arrivalDate, setArrivalDate, false)}
                                             slotProps={{
                                                 textField: {
                                                     fullWidth: true,
@@ -465,7 +333,7 @@ function Babysitting() {
                                         </Typography>
                                         <TimePicker
                                             value={arrivalDate}
-                                            onChange={handleArrivalTimeChange}
+                                            onChange={changeField("ArrivalTime", arrivalDate, setArrivalDate, true)}
                                             ampm={false}
                                             minutesStep={5}
                                             slotProps={{
@@ -511,7 +379,7 @@ function Babysitting() {
                                         </Typography>
                                         <DatePicker
                                             value={departureDate}
-                                            onChange={handleDepartureDateChange}
+                                            onChange={changeField("DepartureDate", departureDate, setDepartureDate, false)}
                                             minDate={arrivalDate}
                                             slotProps={{
                                                 textField: {
@@ -535,7 +403,7 @@ function Babysitting() {
                                         </Typography>
                                         <TimePicker
                                             value={departureDate}
-                                            onChange={handleDepartureTimeChange}
+                                            onChange={changeField("DepartureTime", departureDate, setDepartureDate, true)}
                                             ampm={false}
                                             minutesStep={5}
                                             slotProps={{
@@ -547,7 +415,8 @@ function Babysitting() {
                                                             <AccessTimeIcon color="primary" sx={{ mr: 1 }} fontSize="small" />
                                                         )
                                                     },
-                                                    error: false // Explicitly set error to false to prevent red border
+                                                    error: !!dateError,
+                                                    helperText: dateError
                                                 }
                                             }}
                                             format="HH:mm"
@@ -661,7 +530,7 @@ function Babysitting() {
                             variant="contained"
                             color="primary"
                             onClick={handleSave}
-                            disabled={isSaving || isDeleting}
+                            disabled={isSaving || isDeleting || !!dateError}
                             startIcon={isSaving ? <CircularProgress size={20} color="inherit" /> : <SaveIcon />}
                             size="large"
                             fullWidth={true}
@@ -687,7 +556,7 @@ function Babysitting() {
                 </DialogTitle>
                 <DialogContent>
                     <DialogContentText id="alert-dialog-description">
-                        Voulez-vous vraiment supprimer cette session de babysitting du {formatDate(arrivalDate)} ?
+                        {session && deletionQuestion(session)}
                     </DialogContentText>
                 </DialogContent>
                 <DialogActions>

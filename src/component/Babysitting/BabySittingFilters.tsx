@@ -8,7 +8,7 @@
  * @module BabySittingFilters
  */
 
-import React, { useMemo, useState, useEffect } from "react";
+import React, { useMemo } from "react";
 import { 
   Box, 
   Select, 
@@ -16,7 +16,6 @@ import {
   FormControl, 
   Button,
   useTheme,
-  useMediaQuery,
   Container,
   alpha
 } from "@mui/material";
@@ -27,8 +26,6 @@ import {
   FilterList as FilterIcon
 } from "@mui/icons-material";
 import { lastThreeYears } from "../../utils/dates";
-import { format } from "date-fns";
-import { fr } from 'date-fns/locale';
 import { babysittingFilterState } from "../../recoil/recoil_states";
 import { useRecoilState } from "recoil";
 import { monthList } from "../../utils/months";
@@ -43,29 +40,15 @@ import { fireBaseAnalytics } from "../../utils/firebase";
 function BabySittingFilters(): JSX.Element {
     // Theme and responsive hooks
     const theme = useTheme();
-    const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
     
     // Data preparation
     const years = useMemo(() => lastThreeYears(new Date().getFullYear()).sort((a, b) => a - b), []); 
     const allMonths: string[] = useMemo(() => monthList, []); 
     
-    // Get current month name
-    const currentMonthName = useMemo(() => { 
-        return format(new Date(), 'MMMM', { locale: fr })
-            .slice(0, 1)
-            .toUpperCase()
-            .concat(format(new Date(), 'MMMM', { locale: fr }).slice(1));
-    }, []);
-
-    // State management
-    const [selectedYear, setSelectedYear] = useState<number>(new Date().getFullYear());
-    const [selectedMonth, setSelectedMonth] = useState<string>(currentMonthName);
     const [filter, setFilter] = useRecoilState(babysittingFilterState);
-
-    // Get the index of the currently selected month
-    const selectedMonthIndex = useMemo(() => {
-        return allMonths.findIndex(month => month === selectedMonth);
-    }, [allMonths, selectedMonth]);
+    const selectedYear = filter.year;
+    const selectedMonthIndex = filter.month - 1;
+    const selectedMonth = allMonths[selectedMonthIndex];
 
     // Prepare month data for display
     const displayedMonths = useMemo(() => {
@@ -82,7 +65,6 @@ function BabySittingFilters(): JSX.Element {
     function handleSelectYearChange(event: React.ChangeEvent<{ value: unknown }>) {
         logEvent(fireBaseAnalytics, "filter_button_select_year");
         const year = Number(event.target.value);
-        setSelectedYear(year);
         setFilter({
             ...filter,
             year: year
@@ -91,12 +73,10 @@ function BabySittingFilters(): JSX.Element {
 
     /**
      * Handle month button click
-     * @param {string} monthString - The month name
      * @param {number} monthNumber - The month number (1-12)
      */
-    function handleMonthButtonClick(monthString: string, monthNumber: number) {
+    function handleMonthButtonClick(monthNumber: number) {
         logEvent(fireBaseAnalytics, "filter_button_select_month");
-        setSelectedMonth(monthString);
         setFilter({
             ...filter,
             month: monthNumber
@@ -112,20 +92,16 @@ function BabySittingFilters(): JSX.Element {
         const currentMonthIndex = allMonths.findIndex(month => month === selectedMonth);
         if (currentMonthIndex > 0) {
             // Go to previous month in same year
-            const prevMonth = allMonths[currentMonthIndex - 1];
-            handleMonthButtonClick(prevMonth, currentMonthIndex);
+            handleMonthButtonClick(currentMonthIndex);
         } else {
             // Go to December of previous year
             if (selectedYear > years[0]) {
                 const prevYear = selectedYear - 1;
-                const prevMonth = allMonths[11]; // December
-                setSelectedYear(prevYear);
                 setFilter({
                     ...filter,
                     year: prevYear,
                     month: 12
                 });
-                setSelectedMonth(prevMonth);
             }
         }
     }
@@ -139,68 +115,27 @@ function BabySittingFilters(): JSX.Element {
         const currentMonthIndex = allMonths.findIndex(month => month === selectedMonth);
         if (currentMonthIndex < 11) {
             // Go to next month in same year
-            const nextMonth = allMonths[currentMonthIndex + 1];
-            handleMonthButtonClick(nextMonth, currentMonthIndex + 2);
+            handleMonthButtonClick(currentMonthIndex + 2);
         } else {
             // Go to January of next year
             if (selectedYear < years[years.length - 1]) {
                 const nextYear = selectedYear + 1;
-                const nextMonth = allMonths[0]; // January
-                setSelectedYear(nextYear);
                 setFilter({
                     ...filter,
                     year: nextYear,
                     month: 1
                 });
-                setSelectedMonth(nextMonth);
             }
         }
     }
 
-    /**
-     * Ensures the selected month button is visible in the scrollable area
-     * Uses scrollIntoView to center the button if needed
-     */
-    const ensureSelectedMonthVisible = () => {
-        // Find the selected month button element
-        const selectedButton = document.getElementById(`month-button-${selectedMonthIndex}`);
-        
-        if (selectedButton) {
-            // Use scrollIntoView to ensure the button is visible
-            // The 'block: "nearest"' option will only scroll if the element is not already visible
-            // The 'inline: "center"' option will try to center it horizontally if scrolling is needed
-            selectedButton.scrollIntoView({
-                behavior: 'smooth',
-                block: 'nearest',
-                inline: 'center'
-            });
-        }
-    };
-
-    // Effect to ensure the selected month is visible when it changes
-    useEffect(() => {
-        // Use a small timeout to ensure DOM is fully rendered
-        const timer = setTimeout(() => {
-            ensureSelectedMonthVisible();
-        }, 50);
-        
-        return () => clearTimeout(timer);
-    }, [selectedMonth, selectedMonthIndex]);
-    
-    // Effect to ensure the selected month is visible on component mount
-    useEffect(() => {
-        ensureSelectedMonthVisible();
-        
-        // Also add a window resize listener to maintain visibility when window size changes
-        const handleResize = () => {
-            ensureSelectedMonthVisible();
-        };
-        
-        window.addEventListener('resize', handleResize);
-        return () => {
-            window.removeEventListener('resize', handleResize);
-        };
-    }, []);
+    React.useLayoutEffect(() => {
+        const button = document.getElementById(`month-button-${selectedMonthIndex}`);
+        const center = () => button?.scrollIntoView({ block: "nearest", inline: "center" });
+        center();
+        window.addEventListener("resize", center);
+        return () => window.removeEventListener("resize", center);
+    }, [selectedMonthIndex]);
 
     return (
         <Box 
@@ -414,10 +349,11 @@ function BabySittingFilters(): JSX.Element {
                             const isSelected = month === selectedMonth;
                             return (
                                 <Button
+                                    aria-pressed={isSelected}
                                     id={`month-button-${originalIndex}`}
                                     key={`${month}-${originalIndex}`}
                                     variant="contained"
-                                    onClick={() => handleMonthButtonClick(month, originalIndex + 1)}
+                                    onClick={() => handleMonthButtonClick(originalIndex + 1)}
                                     sx={{
                                         minWidth: 'auto',
                                         height: 44,
@@ -449,7 +385,7 @@ function BabySittingFilters(): JSX.Element {
                                         scrollSnapAlign: 'center' // For better snap scrolling on mobile
                                     }}
                                 >
-                                    {month.substring(0, 3)}
+                                    {originalIndex === 5 ? "Juin" : originalIndex === 6 ? "Juil." : month.substring(0, 3)}
                                 </Button>
                             );
                         })}

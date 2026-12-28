@@ -1,12 +1,13 @@
-import React from 'react';
+import { Button, Container } from "@mui/material";
+import { firebaseAuth } from "../../utils/firebase";
 
-function AccessDenied() {
-  return (
-    <div>
-      <h1>Access Denied</h1>
-      <p>You do not have permission to access this page.</p>
-    </div>
-  );
+export default function AccessDenied() {
+    return <Container maxWidth="sm">
+        <h1>Accès refusé</h1>
+        <p>Ce compte ne dispose pas des permissions nécessaires.</p>
+        <Button variant="contained" onClick={async () => {
+            await firebaseAuth.signOut();
+            window.location.replace("/login");
+        }}>Changer de compte</Button>
+    </Container>;
 }
-
-export default AccessDenied;

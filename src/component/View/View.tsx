@@ -1,3 +1,4 @@
+import { parseISO } from "date-fns";
 import React, { useContext, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -42,32 +43,33 @@ function View() {
     function fetchPriceTimerintervalFromFirebase() {
         const dbRef = ref(firebaseDatabase);
         const path = "PriceTimeInterval/";
-        onValue(child(dbRef, path), (snapshot) => {
+        return onValue(child(dbRef, path), (snapshot) => {
             if (snapshot.exists()) {
                 const priceTimerintervalFetched: any = [];
                 snapshot.forEach((priceTimerintervalInFirebase) => {
                     const val = priceTimerintervalInFirebase.val();
                     const priceTimerinterval: IPriceTimeInterval = {
-                        begin: new Date(val.begin),
+                        begin: parseISO(val.begin.slice(0, 10)),
                         price: val.price,
                         userId: val.userId
                     };
                     
                     if (val.end) {
-                        priceTimerinterval.end = new Date(val.end);
+                        priceTimerinterval.end = parseISO(val.end.slice(0, 10));
                     }
                     
                     priceTimerintervalFetched.push(priceTimerinterval);
                 })
                 setPriceTimerIntervals(priceTimerintervalFetched);
-            }
+            } else setPriceTimerIntervals([]);
         });
     }
 
     useEffect(() => {
-        fetchPriceTimerintervalFromFirebase();
+        const unsubscribe = fetchPriceTimerintervalFromFirebase();
         setIsLoading(false);
         logEvent(fireBaseAnalytics, 'view_home');
+        return unsubscribe;
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 

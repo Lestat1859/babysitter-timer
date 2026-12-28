@@ -1,3 +1,4 @@
+import { approvePendingProfile } from './approvePendingProfile.mjs';
 import { DataSnapshot, get, onValue, ref, remove, serverTimestamp, set, update } from 'firebase/database';
 import { firebaseDatabase } from '../utils/firebase';
 import { IAuthorizedUser, CreateAuthorizedUserInput, UpdateAuthorizedUserInput } from '../interfaces/IAuthorizedUser';
@@ -29,8 +30,12 @@ export async function createAuthorizedUser(input: CreateAuthorizedUserInput) {
   await set(profile(uid), { ...fields, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
 }
 
+export function approvePendingUser(uid: string): Promise<boolean> {
+  return approvePendingProfile(profile(uid));
+}
+
 export async function updateAuthorizedUser(uid: string, input: UpdateAuthorizedUserInput) {
-  await update(profile(uid), { ...input, updatedAt: serverTimestamp() });
+  await update(profile(uid), { ...input, ...(input.isActive !== undefined ? {pending: false} : {}), updatedAt: serverTimestamp() });
 }
 
 export async function deleteAuthorizedUser(uid: string) {

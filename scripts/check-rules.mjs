@@ -1,3 +1,4 @@
+import {approvePendingProfile} from '../src/services/approvePendingProfile.mjs';
 import assert from 'node:assert/strict';
 import {initializeApp} from 'firebase/app';
 import {getFirestore,connectFirestoreEmulator,doc,setDoc} from 'firebase/firestore';
@@ -29,7 +30,7 @@ async function test() {
   await denied(setDoc(profile,pending));
   const self = ref(tree,'access/alice');
   await denied(set(self,{...pending,role:'admin',isActive:true}));
-  await set(self,pending);
+  await set(self,{...pending,pending:true});
   assert.equal((await get(self)).val().isActive,false);
   await denied(set(self,{...pending,isActive:true}));
   await denied(get(ref(tree,'access')));
@@ -44,7 +45,12 @@ async function test() {
   const sessions = ref(tree,'sessions');
   const mine = query(sessions,orderByChild('userId'),equalTo('alice'));
   await denied(get(mine));
-  await set(ref(manager,'access/alice/isActive'),true);
+  await denied(set(ref(manager,'access/alice/isActive'),true));
+  const aliceProfile = ref(manager,'access/alice');
+  assert.equal(await approvePendingProfile(aliceProfile),true);
+  assert.equal((await get(self)).val().pending,false);
+  assert.equal(await approvePendingProfile(aliceProfile),false);
+  assert.equal((await get(self)).val().role,'user');
   const entry = ref(tree,'sessions/a');
   const data = {arrivalDate:1,departureDate:60001,duration:{minutes:1},userId:'alice',userEmail:pending.email};
   await denied(set(entry,{...data,departureDate:0}));
@@ -60,8 +66,12 @@ async function test() {
   await set(ref(manager,'access/bob/role'),'admin');
   assert.ok((await get(ref(bob.tree,'sessions'))).exists());
   await set(ref(bob.tree,'PriceTimeInterval/a'),{begin:new Date().toISOString(),price:5});
+  assert.equal(await approvePendingProfile(ref(manager,'access/bob')),false);
+  assert.equal((await get(ref(manager,'access/bob/role'))).val(),'admin');
   await set(ref(manager,'access/bob'),null);
   await set(ref(manager,'access/alice/isActive'),false);
+  assert.equal(await approvePendingProfile(aliceProfile),false);
+  assert.equal((await get(self)).val().isActive,false);
   await denied(get(mine));
   await denied(get(ref(bob.tree,'sessions')));
   console.log('Permissions OK');

@@ -1,3 +1,4 @@
+import { deletionQuestion } from "./sessionSummary";
 import { Duration, format } from "date-fns";
 import React, { useState } from "react";
 import { toast } from 'react-toastify';
@@ -229,7 +230,7 @@ function BabySittingElement(props: DurationProps) {
         </DialogTitle>
         <DialogContent>
           <DialogContentText id="alert-dialog-description">
-            Voulez-vous vraiment supprimer cette session de babysitting du {formatDate(props.arrivalDate)} ?
+            {deletionQuestion(props)}
           </DialogContentText>
         </DialogContent>
         <DialogActions>

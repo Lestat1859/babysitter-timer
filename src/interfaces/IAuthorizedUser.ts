@@ -16,6 +16,7 @@ export interface IAuthorizedUser {
   
   /** Permet de désactiver temporairement un utilisateur sans le supprimer */
   isActive: boolean;
+  pending?: boolean;
   
   /** Date de création de l'enregistrement */
   createdAt: Date;

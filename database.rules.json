@@ -49,7 +49,10 @@
       "$uid": {
         ".read": "auth != null && auth.uid == $uid",
         ".write": "(auth != null && root.child('access').child(auth.uid).child('isActive').val() == true && root.child('access').child(auth.uid).child('role').val() == 'admin' && auth.uid != $uid) || (auth != null && auth.uid == $uid && !data.exists() && newData.child('email').val() == auth.token.email && newData.child('createdBy').val() == auth.uid && newData.child('role').val() == 'user' && newData.child('isActive').val() == false)",
-        ".validate": "newData.hasChildren(['email','role','isActive','createdAt','updatedAt'])",
+        ".validate": "newData.hasChildren(['email','role','isActive','createdAt','updatedAt']) && (newData.child('pending').val() != true || (newData.child('isActive').val() == false && newData.child('role').val() == 'user'))",
+        "pending": {
+          ".validate": "newData.isBoolean()"
+        },
         "email": {
           ".validate": "newData.isString()"
         },

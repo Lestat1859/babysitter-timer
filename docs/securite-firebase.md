@@ -54,3 +54,15 @@ Firebase App Check, Identity Toolkit, Token Service, Firebase Rules et
 Firebase Hosting. Avant de changer de domaine, ajuster les référents de
 la clé Web, les domaines reCAPTCHA et Authentication et la liste du client
 dans src/utils/firebase.ts.
+
+## Migration des demandes d’accès
+
+Déployer les règles Realtime Database avant le client qui écrit `pending`.
+Une nouvelle inscription porte `pending: true`, `isActive: false` et le rôle
+`user`. L’approbation depuis la liste active le compte avec le rôle
+`user` et efface l’attente dans la même écriture.
+
+Aucune réécriture des profils historiques n’est nécessaire. Sans marqueur,
+un compte actif conserve son rôle et un compte inactif reste désactivé.
+Les anciennes demandes sont indiscernables des désactivations. Un administrateur
+doit vérifier ces comptes individuellement avant toute activation.

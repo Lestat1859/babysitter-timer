@@ -1,7 +1,7 @@
 import {RecoilRoot, useSetRecoilState} from "recoil";
 import React, {useEffect, useState} from "react";
 import AuthContext from "../../context/auth-context";
-import {createBrowserRouter, RouterProvider} from "react-router-dom";
+import {BrowserRouter, Routes, Route, Navigate, useParams} from "react-router-dom";
 import View from "../View/View";
 import Babysitting from "../Babysitting/Babysitting";
 import AuthContainer from "../Auth/AuthContainer";
@@ -17,56 +17,36 @@ import { watchAuthorizedUser } from "../../services/AuthorizedUsersService";
 
 import { AdminPanel } from "../Admin/AdminPanel";
 
-const privateRouter = createBrowserRouter([
-    {
-        path: "/",
-        element: <View/>,
-    },
-    {
-        path: "/admin",
-        element: <AdminPanel/>
-    },
-    {
-        path: "/babysitting/add",
-        element: <Babysitting/>
-    },
-    {
-        path: "/babysitting/edit/:idBabysitting",
-        element: <Babysitting/>
-    },
-    {
-        path: "/login",
-        element: <AuthContainer/>
-    },
-    {
-        path: "*",
-        element: <ErrorPage/>
-    },
-]);
+function EditSession() {
+    const { idBabysitting } = useParams();
+    return <Babysitting key={idBabysitting} />;
+}
 
-const publicRouter = createBrowserRouter ([
-    {
-        path: "/",
-        element: <AuthContainer/>
-    },
-    {
-        path: "/login",
-        element: <AuthContainer/>
-    },
-    {
-        path: "*",
-        element: <ErrorPage/>
-    },
-]);
+function AppRoutes() {
+    const connected = React.useContext(AuthContext).uid !== "null";
+    return <Routes>
+        <Route path="/" element={connected ? <View /> : <AuthContainer />} />
+        <Route path="/login" element={connected ? <Navigate to="/" replace /> : <AuthContainer />} />
+        {connected && <>
+            <Route path="/admin" element={<AdminPanel />} />
+            <Route path="/babysitting/add" element={<Babysitting />} />
+            <Route path="/babysitting/edit/:idBabysitting" element={<EditSession />} />
+        </>}
+        <Route path="*" element={<ErrorPage />} />
+    </Routes>;
+}
 
 // Composant interne qui gère la synchronisation avec Recoil
 function AuthProvider({ children }: { children: React.ReactNode }) {
     const setAuthState = useSetRecoilState(authState);
     const setBabysittingState = useSetRecoilState(babysittingState);
+    const [resolved, setResolved] = useState(false);
+    const [loadedFor, setLoadedFor] = useState("");
     const [currentUser, setCurrentUser] = useState(defaultAuth);
     const [accessDenied, setAccessDenied] = useState(false);
     const [pendingApproval, setPendingApproval] = useState(false);
 
+    const sessionKey = JSON.stringify([currentUser.uid, currentUser.email, currentUser.isAdmin]);
     // Synchroniser AuthContext avec Recoil authState
     useEffect(() => {
         setAuthState(currentUser);
@@ -75,6 +55,7 @@ function AuthProvider({ children }: { children: React.ReactNode }) {
     // Charger les sessions depuis Firebase une seule fois après authentification
     useEffect(() => {
         let cancelled = false;
+        setLoadedFor("");
         setBabysittingState([]);
         if (currentUser.uid !== "null" && currentUser.email !== "null") {
             fetchBabySittingsFromFireBase(currentUser)
@@ -85,7 +66,7 @@ function AuthProvider({ children }: { children: React.ReactNode }) {
                 .catch((error) => {
                     console.error('❌ Erreur lors du chargement des sessions:', error);
                     if (!cancelled) setBabysittingState([]);
-                });
+                }).finally(() => { if (!cancelled) setLoadedFor(sessionKey); });
         }
         return () => { cancelled = true; };
     }, [currentUser.uid, currentUser.email, currentUser.isAdmin, setBabysittingState]);
@@ -94,14 +75,16 @@ function AuthProvider({ children }: { children: React.ReactNode }) {
         let stopProfile: (() => void) | undefined;
         const stopAuth = firebaseAuth.onAuthStateChanged(user => {
             stopProfile?.();
+            setResolved(!user);
             setCurrentUser(defaultAuth);
             setPendingApproval(false);
             setAccessDenied(false);
             if (!user) return;
             stopProfile = watchAuthorizedUser(user.uid, profile => {
                 if (firebaseAuth.currentUser !== user) return;
-                setAccessDenied(!profile);
-                setPendingApproval(!!profile && !profile.isActive);
+                setResolved(true);
+                setAccessDenied(!profile || (!profile.isActive && !profile.pending));
+                setPendingApproval(!!profile?.pending && !profile.isActive);
                 setCurrentUser(profile?.isActive ? {
                     id: user.uid,
                     uid: user.uid,
@@ -113,6 +96,10 @@ function AuthProvider({ children }: { children: React.ReactNode }) {
         });
         return () => { stopProfile?.(); stopAuth(); };
     }, []);
+
+    if (!resolved || (currentUser.uid !== "null" && loadedFor !== sessionKey)) {
+        return <p role="status">Chargement…</p>;
+    }
 
     if (pendingApproval) {
         return <PendingApproval />;
@@ -132,18 +119,12 @@ function AuthProvider({ children }: { children: React.ReactNode }) {
 function AppRouter() {
     return (
         <RecoilRoot>
-            <React.Suspense fallback={<div>Loading...</div>}>
-                <AuthProvider>
-                    <AuthContext.Consumer>
-                        {(currentUser) => (
-                            (currentUser.email !== "") && (currentUser.email !== "null") ? (
-                                <RouterProvider router={privateRouter} />
-                            ) : (
-                                <RouterProvider router={publicRouter} />
-                            )
-                        )}
-                    </AuthContext.Consumer>
-                </AuthProvider>
+            <React.Suspense fallback={<div>Chargement…</div>}>
+                <BrowserRouter>
+                    <AuthProvider>
+                        <AppRoutes />
+                    </AuthProvider>
+                </BrowserRouter>
             </React.Suspense>
         </RecoilRoot>
     );
