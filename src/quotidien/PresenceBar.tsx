@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { presence } from "./presence";
+import { percentOfDay, presence } from "./presence";
 
 function hueFor(uid: string) {
   let hue = 0;
@@ -27,7 +27,7 @@ export function PresenceBar({
     return () => window.clearTimeout(timer);
   }, [start, end, now]);
 
-  const { active, segments } = presence(start, end, now);
+  const { active, segments, repeatedHour } = presence(start, end, now);
   const hue = hueFor(uid);
   return (
     <span className="presence">
@@ -39,13 +39,19 @@ export function PresenceBar({
       </span>
       {segments.map(([from, to], index) => (
         <span key={index}>
-          {index > 0 && <small>Lendemain</small>}
+          {index > 0 && (
+            <small>
+              {repeatedHour && index === segments.length - 1
+                ? "Après le retour à 2 h"
+                : "Lendemain"}
+            </small>
+          )}
           <span className="presence-track" aria-hidden="true">
             <span
               className="presence-fill"
               style={{
-                left: from / 14.4 + "%",
-                width: Math.max(0, to - from) / 14.4 + "%",
+                left: percentOfDay(from),
+                width: percentOfDay(Math.max(0, to - from)),
                 backgroundColor: `hsl(${hue} 52% 42%)`,
               }}
             />
