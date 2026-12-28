@@ -1,5 +1,6 @@
 // Import the functions you need from the SDKs you need
 import { initializeApp } from "firebase/app";
+import { initializeAppCheck, ReCaptchaEnterpriseProvider } from "firebase/app-check";
 import { getAnalytics } from "firebase/analytics";
 import { getAuth } from "firebase/auth";
 import { getDatabase } from "firebase/database";
@@ -22,6 +23,15 @@ const firebaseConfig = {
 };
 // Initialize Firebase
 export const firebaseApp = initializeApp(firebaseConfig);
+// Public site key registered for the two Firebase Hosting domains.
+if (import.meta.env.PROD && firebaseConfig.projectId === "babysitting-timer" &&
+    ["babysitting-timer.web.app", "babysitting-timer.firebaseapp.com"].includes(location.hostname)) {
+    initializeAppCheck(firebaseApp, {
+        provider: new ReCaptchaEnterpriseProvider("6Lfss1IuAAAAAA-SBzuhFWkN5UWg2nEJK8zHvvyx"),
+        isTokenAutoRefreshEnabled: true,
+    });
+}
+
 export const firebaseAuth = getAuth(firebaseApp);
 export const firebaseDatabase = getDatabase(firebaseApp);
 export const fireBaseAnalytics = getAnalytics();

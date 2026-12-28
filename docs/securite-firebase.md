@@ -35,3 +35,22 @@ de publier. Le fichier local de configuration Firebase doit rester hors de Git.
 Pour une mise à jour compatible avec la structure actuelle, publier avec
 `firebase deploy --project babysitting-timer --only database,firestore:rules,hosting`.
 Contrôler les règles publiées et le chargement du site après chaque publication.
+
+## App Check et clé Web
+
+Le build de production initialise App Check avec reCAPTCHA Enterprise avant
+Authentication et Realtime Database sur les deux domaines Firebase Hosting.
+La clé de site reCAPTCHA est publique. Le SDK renouvelle les jetons automatiquement.
+L’intégration démarre en observation. Vérifier les métriques de requêtes valides
+pour chaque service avant de rendre les jetons obligatoires. Préparer alors un
+fournisseur de débogage pour le développement local ou utiliser les émulateurs.
+Ne jamais versionner un jeton de débogage.
+
+La clé API Web est limitée aux deux sites HTTPS babysitting-timer.web.app et
+babysitting-timer.firebaseapp.com et à localhost en HTTP sur les ports 3000
+et 4173. Utiliser ces ports pour le développement et la prévisualisation.
+Les sept API autorisées sont Firebase Management, Firebase Installations,
+Firebase App Check, Identity Toolkit, Token Service, Firebase Rules et
+Firebase Hosting. Avant de changer de domaine, ajuster les référents de
+la clé Web, les domaines reCAPTCHA et Authentication et la liste du client
+dans src/utils/firebase.ts.
