@@ -6,8 +6,8 @@ import { isUserAuthorized, isUserAuthorizedByEmail } from '../services/Authorize
  * Cette fonction est conservée temporairement pour la compatibilité
  */
 export function isUserInAuthWhiteList(user: string): boolean {
-    const whiteList = process.env.REACT_APP_ACCESS_WHITELIST || "";
-    return !!whiteList.split(";").find((element) => element === user);
+    const whiteList: string = import.meta.env.REACT_APP_ACCESS_WHITELIST || "";
+    return user.length > 0 && whiteList.split(";").includes(user);
 }
 
 /**

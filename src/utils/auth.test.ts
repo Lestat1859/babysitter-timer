@@ -1,8 +1,18 @@
-import {isUserInAuthWhiteList} from "./auth";
+import { afterEach, expect, it, vi } from 'vitest';
+import { isUserInAuthWhiteList } from './auth';
 
-const mockedUserList:string = "maxime.delannoy@gmail.com"
+vi.mock('../services/AuthorizedUsersService', () => ({}));
 
-it('should return true if an email of the mocked user list is on the .env white list', function () {
-    expect(isUserInAuthWhiteList(mockedUserList)).toEqual(true);
+afterEach(() => vi.unstubAllEnvs());
+
+it('accepts only exact email addresses on the configured list', () => {
+    vi.stubEnv('REACT_APP_ACCESS_WHITELIST', 'one@example.org;two@example.org');
+    expect(isUserInAuthWhiteList('two@example.org')).toBe(true);
+    expect(isUserInAuthWhiteList('other@example.org')).toBe(false);
 });
 
+it('rejects empty addresses when the list is missing', () => {
+    vi.stubEnv('REACT_APP_ACCESS_WHITELIST', undefined);
+    expect(isUserInAuthWhiteList('')).toBe(false);
+    expect(isUserInAuthWhiteList('one@example.org')).toBe(false);
+});

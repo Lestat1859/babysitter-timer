@@ -10,7 +10,6 @@ import {
     deleteBabySittingToFireBase
 } from "../../services/BabySittingService";
 import {babysittingState, authState} from '../../recoil/recoil_states'
-import { v4 as uuidv4 } from 'uuid';
 import { IBabySitting } from "../../interfaces/IBabySitting";
 import { fireBaseAnalytics } from "../../utils/firebase";
 import { logEvent } from "firebase/analytics";
@@ -124,7 +123,7 @@ function Babysitting() {
     
     async function addBabysitting(){
         const babySitting: IBabySitting = {
-            id: uuidv4(),
+            id: crypto.randomUUID(),
             arrivalDate: arrivalDate,
             departureDate: departureDate,
             duration: duration,
