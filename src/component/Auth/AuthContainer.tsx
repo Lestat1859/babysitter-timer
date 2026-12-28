@@ -145,15 +145,16 @@ function AuthContainer() {
     };
 
     return (
-        <Card 
+        <Box sx={{ minHeight: "100dvh", display: "grid", alignItems: "center" }}>
+        <Card
             sx={{ 
                 maxWidth: 500, 
-                width: '100%', 
-                mx: 'auto', 
-                mt: 3, 
+                width: 'calc(100% - 32px)',
+                mx: 'auto',
+                my: 3,
                 borderRadius: 3, 
                 boxShadow: 3,
-                overflow: 'visible'
+                overflow: 'hidden'
             }}
         >
             {/* Image at the top of the card */}
@@ -165,8 +166,6 @@ function AuthContainer() {
                     width: '100%',
                     height: 'auto',
                     display: 'block',
-                    borderTopLeftRadius: 12,
-                    borderTopRightRadius: 12,
                 }}
             />
             
@@ -184,7 +183,7 @@ function AuthContainer() {
                 <Typography variant="h5" component="h2" fontWeight="bold">
                     Bienvenue
                 </Typography>
-                <Typography variant="body2" sx={{ mt: 1, opacity: 0.9 }}>
+                <Typography variant="body2" sx={{ mt: 1, textAlign: 'center', opacity: 0.9 }}>
                     Pour continuer, veuillez vous authentifier ou créer un compte
                 </Typography>
             </Box>
@@ -224,6 +223,7 @@ function AuthContainer() {
                                 style={{
                                     border: 'none',
                                     outline: 'none',
+                                    minWidth: 0,
                                     width: '100%',
                                     padding: '8px',
                                     background: 'transparent',
@@ -272,6 +272,7 @@ function AuthContainer() {
                                 style={{
                                     border: 'none',
                                     outline: 'none',
+                                    minWidth: 0,
                                     width: '100%',
                                     padding: '8px',
                                     background: 'transparent',
@@ -329,6 +330,7 @@ function AuthContainer() {
                 </Box>
             </CardContent>
         </Card>
+        </Box>
     );
 }
 

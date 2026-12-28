@@ -51,7 +51,7 @@ export function Rates({ data, refresh }: { data: Data; refresh: () => void }) {
   return (
     <>
       <h1>Tarifs horaires</h1>
-      <div className="flex">
+      <div className="filters">
         <label>
           Périmètre
           <select
