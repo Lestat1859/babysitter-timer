@@ -180,6 +180,7 @@
 }
 .daily .session {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   border-top: 1px solid var(--line);
   border-radius: 0;
@@ -358,5 +359,53 @@
   .daily .counts a {
     padding-inline: 4px;
     font-size: 14px;
+  }
+}
+
+.daily .presence {
+  flex: 0 0 100%;
+  margin-top: 6px;
+}
+.daily .presence-scale {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr) 0;
+  font-size: 12px;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.daily .presence-scale span {
+  width: max-content;
+  transform: translateX(-50%);
+}
+.daily .presence-scale span:first-child {
+  transform: none;
+}
+.daily .presence-scale span:last-child {
+  transform: translateX(-100%);
+}
+.daily .presence-track {
+  position: relative;
+  display: block;
+  margin-top: 3px;
+  height: 8px;
+  border-radius: 6px;
+  background: repeating-linear-gradient(
+      to right,
+      transparent 0 calc(25% - 1px),
+      var(--line) calc(25% - 1px) 25%
+    )
+    var(--soft);
+}
+.daily .presence-fill {
+  position: absolute;
+  height: 100%;
+  border-radius: inherit;
+}
+.daily.dark .presence-fill {
+  filter: brightness(1.45);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .daily .presence-fill {
+    transition: width 400ms ease;
   }
 }

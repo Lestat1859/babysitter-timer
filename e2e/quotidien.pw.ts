@@ -55,7 +55,8 @@ test("R02–05 erreur, double envoi, reprise, nuit et correction", async ({
   await p.getByText("Départ le lendemain", { exact: true }).click();
   await save.click();
   await expect(p.locator(".session")).toContainText("7 h 00");
-  await p.locator(".session").click();
+  await expect(p.locator(".session")).toContainText("Lendemain");
+  await p.locator(".session").press("Enter");
   await expect(p.getByText("Modifier la garde")).toBeVisible();
   await date.fill("2026-03-01");
   await p.getByText("Enregistrer les modifications").click();

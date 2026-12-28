@@ -1,3 +1,4 @@
+import { PresenceBar } from "./PresenceBar";
 import { Rates } from "./Rates";
 import { Accounts } from "./Accounts";
 import { useEffect, useState } from "react";
@@ -258,6 +259,13 @@ function Board({
                     : ""}
               </span>
               <b>{duration(elapsed(s).value)} ›</b>
+              {!elapsed(s).invalid && (
+                <PresenceBar
+                  start={s.arrivalDate}
+                  end={s.departureDate}
+                  uid={owner.uid}
+                />
+              )}
             </Link>
           ))}
           {!!undated.length && (
