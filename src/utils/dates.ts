@@ -1,4 +1,4 @@
-import {addHours, addMinutes, Duration, intervalToDuration} from "date-fns";
+import {addHours, addMinutes, type Duration, intervalToDuration} from "date-fns";
 
 const emptyDuration:Duration = {years:0,months:0,days:0,hours:0,minutes:0,seconds:0};
 
@@ -17,6 +17,17 @@ export function calculateDurationBetweenTwoDates( Arrival:Date, Departure:Date):
         ...duration
     };
 };
+
+// Les anciennes saisies peuvent conserver une date de départ plusieurs jours plus tard.
+// La liste et la facturation historique utilisent alors uniquement la partie horaire.
+export function hasWholeDays(duration: Duration): boolean {
+    return Boolean(duration.days || duration.weeks || duration.months || duration.years);
+}
+
+export function sessionMilliseconds(arrival: Date, departure: Date, duration: Duration): number {
+    if (!hasWholeDays(duration)) return departure.getTime() - arrival.getTime();
+    return ((duration.hours ?? 0) * 3600 + (duration.minutes ?? 0) * 60 + (duration.seconds ?? 0)) * 1000;
+}
 
 export function dateStringToDate(dateString:string):Date{
     const dateArray = dateString.split("-");

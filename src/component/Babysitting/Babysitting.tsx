@@ -1,7 +1,7 @@
 import { deletionQuestion } from "./sessionSummary";
 import React, {useState} from 'react';
 import {Duration} from "date-fns";
-import {calculateDurationBetweenTwoDates} from '../../utils/dates'
+import {calculateDurationBetweenTwoDates, hasWholeDays} from '../../utils/dates'
 import {useNavigate, useParams} from "react-router-dom";
 import { toast } from 'react-toastify';
 import {useRecoilState} from "recoil";
@@ -193,7 +193,7 @@ function Babysitting() {
 
     // Format hours and minutes for display
     const formatDuration = () => {
-        const hours = dateError ? 0 : Math.floor((departureDate.getTime() - arrivalDate.getTime()) / 3600000);
+        const hours = duration.hours || 0;
         const minutes = duration.minutes || 0;
         
         return `${hours}h ${minutes}min`;
@@ -281,6 +281,12 @@ function Babysitting() {
                     <Typography variant="h3" color="primary.main" fontWeight="bold">
                         {formatDuration()}
                     </Typography>
+                    {hasWholeDays(duration) && (
+                        <Typography color="warning.main">
+                            Dates à vérifier. Seules les heures et minutes sont comptées.
+                            Pour plusieurs jours, saisissez chaque garde séparément.
+                        </Typography>
+                    )}
                 </Box>
 
                 {/* Date and Time Inputs */}

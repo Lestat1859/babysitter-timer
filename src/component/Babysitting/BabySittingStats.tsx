@@ -17,14 +17,15 @@ import {
 } from "@mui/icons-material";
 import { useUserRole } from "../../hooks/useUserRole";
 
-function BabySittingStats() {
+function BabySittingStats({ pricesAvailable }: { pricesAvailable: boolean }) {
     const { totalBabySittings, totalBabySittingHours, totalAmount, billing } = useRecoilValue(babysittingStatsState);
     const { isAdmin } = useUserRole();
+    const showAmount = isAdmin && pricesAvailable;
     const averageHours = totalBabySittings > 0 ? totalBabySittingHours / totalBabySittings : 0;
     
     // Adjust column width based on role
     // If admin, 4 columns (25%). If not, 3 columns (33.33%)
-    const mdWidth = isAdmin ? 'calc(25% - 12px)' : 'calc(33.33% - 11px)';
+    const mdWidth = showAmount ? 'calc(25% - 12px)' : 'calc(33.33% - 11px)';
 
     // Format hours and minutes for display
     const formatHoursMinutes = (hours: number) => {
@@ -123,7 +124,7 @@ function BabySittingStats() {
                         </Box>
                         
                         {/* Total amount - Only visible to admins */}
-                        {isAdmin && (
+                        {showAmount && (
                             <Box sx={{ width: { xs: '100%', sm: 'calc(50% - 8px)', md: mdWidth }, flexGrow: 1 }}>
                                 <Box
                                     sx={{
