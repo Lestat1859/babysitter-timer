@@ -71,7 +71,7 @@
   font-weight: 650;
   cursor: pointer;
 }
-.daily :is(button:hover, a:hover:where(:not(.session)), [aria-current], .soft) {
+.daily :is(button:hover, a:hover, [aria-current], .soft) {
   background: var(--soft);
 }
 .daily :focus-visible {
@@ -275,6 +275,9 @@
   font-weight: 400;
   color: var(--ink);
   font-size: 14px;
+}
+.daily .session:hover:has(> b) {
+  background: transparent;
 }
 .daily .session b {
   white-space: nowrap;
