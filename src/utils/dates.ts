@@ -3,10 +3,19 @@ import {addHours, addMinutes, Duration, intervalToDuration} from "date-fns";
 const emptyDuration:Duration = {years:0,months:0,days:0,hours:0,minutes:0,seconds:0};
 
 export function calculateDurationBetweenTwoDates( Arrival:Date, Departure:Date):Duration{
-    return (intervalToDuration({
+    const duration = intervalToDuration({
         start:Arrival,
         end:Departure
-    }))
+    });
+    return {
+        years:0,
+        months:0,
+        days:0,
+        hours:0,
+        minutes:0,
+        seconds:0,
+        ...duration
+    };
 };
 
 export function dateStringToDate(dateString:string):Date{
