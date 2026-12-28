@@ -207,3 +207,18 @@ if (scenario === "third")
     userEmail: users.camille.email,
   };
 let attempts = 0;
+export const firebaseApp = {};
+export const getFunctions = () => ({});
+export const httpsCallable = (_, name) => async (input) => {
+  if (name === "removeProfile") {
+    delete users[input.uid];
+    return;
+  }
+  if (input.uid !== "sam" || input.email !== "sam@example.com")
+    throw Error("Aucun compte ne correspond.");
+  users[input.uid] = { ...profile(input.uid, input.role), ...input };
+};
+if (scenario === "ambiguous") {
+  users.twin = { ...profile("twin", "user"), email: users.lea.email };
+  sessions.undated = { ...sessions.s5, arrivalDate: "invalid" };
+}

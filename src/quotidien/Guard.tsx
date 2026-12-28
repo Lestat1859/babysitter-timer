@@ -16,14 +16,12 @@ import {
   deleteBabySittingToFireBase,
 } from "../services/BabySittingService";
 
-export type Owner = { uid: string; email: string };
-export function summary(s: Session) {
+import type { Owner } from "./report";
+export function hoursText(s: Session) {
   const start = day(s.arrivalDate),
     end = day(s.departureDate);
   const diff = (Date.parse(end) - Date.parse(start)) / 86400000;
   return (
-    label(start) +
-    " · " +
     time(s.arrivalDate) +
     " – " +
     time(s.departureDate) +
@@ -33,6 +31,7 @@ export function summary(s: Session) {
 export function Guard({
   user,
   owner,
+  identity,
   entry,
   initial,
   history,
@@ -41,6 +40,7 @@ export function Guard({
 }: {
   user: IAuth;
   owner: Owner;
+  identity: string;
   entry?: Session;
   initial: string;
   history: Session[];
@@ -51,8 +51,14 @@ export function Guard({
   const [start, setStart] = useState(entry ? time(entry.arrivalDate) : "");
   const [end, setEnd] = useState(entry ? time(entry.departureDate) : "");
   const last = entry ? day(entry.departureDate) : date;
-  const [next, setNextDay] = useState(last === shift(date, 1));
-  const [full, setFullDate] = useState(last !== date && !next);
+  const [mode, setMode] = useState(
+    last === date ? "same" : last === shift(date, 1) ? "next" : "full",
+  );
+  const next = mode === "next",
+    full = mode === "full";
+  function setNextDay(enabled: boolean) {
+    setMode(enabled ? "next" : "same");
+  }
   const [other, setOtherDay] = useState(last);
   const [error, setError] = useState("");
   const [dirty, mark] = useState(false);
@@ -145,7 +151,7 @@ export function Guard({
       <h2>{entry ? "Modifier la garde" : "Nouvelle garde"}</h2>
       {user.isAdmin && (
         <strong>
-          {owner.email} · {label(date)}
+          {identity} · {label(date)}
         </strong>
       )}
       <fieldset disabled={busy}>
@@ -158,6 +164,7 @@ export function Guard({
             onChange={(e) => setDate(e.target.value)}
           />
         </label>
+        <small>{label(date)}</small>
         <div className="pair">
           <label>
             Arrivée
@@ -206,7 +213,10 @@ export function Guard({
           type="button"
           onClick={() => {
             setOtherDay(endDay);
-            setFullDate(!full);
+            setMode(
+              full ? (endDay === shift(date, 1) ? "next" : "same") : "full",
+            );
+            mark(true);
           }}
         >
           {full ? "Horaires simples" : "Choisir la date de départ"}
@@ -220,7 +230,7 @@ export function Guard({
               setError("");
               setStart(time(previous.arrivalDate));
               setEnd(time(previous.departureDate));
-              setFullDate(false);
+
               setNextDay(
                 day(previous.arrivalDate) !== day(previous.departureDate),
               );
@@ -257,9 +267,11 @@ export function Guard({
               if (
                 confirm(
                   "Supprimer cette garde de " +
-                    owner.email +
+                    identity +
                     " · " +
-                    summary(entry) +
+                    label(day(entry.arrivalDate)) +
+                    " · " +
+                    hoursText(entry) +
                     " ?",
                 )
               )

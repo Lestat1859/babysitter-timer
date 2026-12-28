@@ -2,11 +2,17 @@ import { Rates } from "./Rates";
 import { Accounts } from "./Accounts";
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { Guard, summary, Owner } from "./Guard";
+import { Guard, hoursText } from "./Guard";
 import { day, month, shift, minutes, duration, label } from "./calendar";
 import type { IAuth } from "../interfaces/IAuth";
 import { Data, load } from "./data";
-import { selectOwner, report, elapsed } from "./report";
+import {
+  selectOwner,
+  report,
+  elapsed,
+  directoryFor,
+  displayName,
+} from "./report";
 import { Bill } from "./Bill";
 export function Home({ user }: { user: IAuth }) {
   const [data, set] = useState<Data>();
@@ -59,14 +65,14 @@ function Board({
   const period: string =
     state?.account === user.uid ? state.period || month() : month();
   const [version, bump] = useState(0);
-  const directory = new Map<string, Owner>();
-  for (const s of sessions)
-    if (s.userId)
-      directory.set(s.userId, { uid: s.userId, email: s.userEmail || "" });
-  for (const u of users)
-    if (u.isActive || directory.has(u.uid)) directory.set(u.uid, u);
-  const people = Array.from(directory.values()).sort((a, b) =>
-    a.email.localeCompare(b.email, "fr"),
+  const directory = directoryFor(
+    users.filter((u) => u.isActive || sessions.some((s) => s.userId === u.uid)),
+    sessions,
+  );
+  const people = Array.from(directory.values()).sort(
+    (a, b) =>
+      (a.name || a.email).localeCompare(b.name || b.email, "fr") ||
+      a.uid.localeCompare(b.uid),
   );
   const storage = "selection:" + user.uid;
   const [chosen, choose] = useState(
@@ -90,20 +96,7 @@ function Board({
       : undefined) ||
     chosen;
   const owner = admin ? directory.get(selectedId || "") : user;
-  useEffect(() => {
-    if (pathname === "/")
-      window.scrollTo(
-        0,
-        Number(sessionStorage.getItem("scroll:" + user.uid) || 0),
-      );
-  }, [pathname]);
   const context = { account: user.uid, period, owner: owner?.uid, from: true };
-  useEffect(() => {
-    if (pathname !== "/") return;
-    return () => {
-      sessionStorage.setItem("scroll:" + user.uid, String(window.scrollY));
-    };
-  }, [pathname, user.uid]);
   function change(value: string, uid = owner?.uid) {
     if (admin && uid) {
       choose(uid);
@@ -140,9 +133,8 @@ function Board({
   const history = sessions
     .filter((s) => s.userId === owner.uid)
     .sort((a, b) => +b.arrivalDate - +a.arrivalDate);
-  const rows = history.filter(
-    (s) => day(s.arrivalDate).startsWith(period) || !day(s.arrivalDate),
-  );
+  const rows = history.filter((s) => day(s.arrivalDate).startsWith(period));
+  const undated = history.filter((s) => !day(s.arrivalDate));
   const direct = pathname !== "/";
   if (
     direct &&
@@ -162,6 +154,7 @@ function Board({
       key={pathname + version}
       user={user}
       owner={owner}
+      identity={admin ? displayName(owner, people) || owner.uid : owner.email}
       history={history}
       entry={entry}
       initial={admin && period !== month() ? period + "-01" : day()}
@@ -192,7 +185,7 @@ function Board({
       <div className={admin ? "" : "columns"}>
         {!admin && form}
         <section className="panel">
-          <div className="flex">
+          <div className="flex period">
             <button
               aria-label="Mois précédent"
               onClick={() => change(shift(period, -1))}
@@ -217,12 +210,9 @@ function Board({
                     value={owner.uid}
                     onChange={(e) => change(period, e.target.value)}
                   >
-                    {people.map((p, i) => (
+                    {people.map((p) => (
                       <option key={p.uid} value={p.uid}>
-                        {p.email || p.uid}
-                        {people.filter((x) => x.email === p.email).length > 1
-                          ? " · compte " + (i + 1)
-                          : ""}
+                        {displayName(p, people) || p.uid}
                       </option>
                     ))}
                   </select>
@@ -234,7 +224,7 @@ function Board({
             <Bill
               key={JSON.stringify([owner.uid, period, rows, rates])}
               bill={bill}
-              identity={owner.email}
+              identity={displayName(owner, people)}
               title={label(period)}
               count={rows.length}
             />
@@ -258,15 +248,33 @@ function Board({
               to={"/babysitting/edit/" + s.id}
               state={context}
             >
-              {summary(s)} · {duration(elapsed(s).value)}{" "}
-              {admin
-                ? bill.issues.get(s.id)
-                : elapsed(s).invalid
-                  ? "Dates à vérifier"
-                  : ""}{" "}
-              ›
+              <span>
+                {label(day(s.arrivalDate))}
+                <small>{hoursText(s)}</small>
+                {admin
+                  ? bill.issues.get(s.id)
+                  : elapsed(s).invalid
+                    ? "Dates à vérifier"
+                    : ""}
+              </span>
+              <b>{duration(elapsed(s).value)} ›</b>
             </Link>
           ))}
+          {!!undated.length && (
+            <aside>
+              <h2>Dates à vérifier hors période</h2>
+              {undated.map((s) => (
+                <Link
+                  className="session"
+                  key={s.id}
+                  to={"/babysitting/edit/" + s.id}
+                  state={context}
+                >
+                  Corriger · départ {label(day(s.departureDate))}
+                </Link>
+              ))}
+            </aside>
+          )}
         </section>
       </div>
     </>

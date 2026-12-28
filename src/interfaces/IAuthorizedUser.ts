@@ -7,6 +7,7 @@ import { UserRole } from './IUserRole';
 export interface IAuthorizedUser {
   /** UID Firebase (utilisé comme ID du document) */
   uid: string;
+  name?: string;
   
   /** Email de l'utilisateur */
   email: string;

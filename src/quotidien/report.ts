@@ -1,6 +1,24 @@
 import { day, minutes } from "./calendar";
 import type { IBabySitting as Session } from "../interfaces/IBabySitting";
-import type { Owner } from "./Guard";
+export type Owner = { uid: string; email: string; name?: string };
+export function directoryFor(users: Owner[], sessions: Session[]) {
+  const directory = new Map<string, Owner>();
+  for (const s of [...sessions].sort(
+    (a, b) => +a.arrivalDate - +b.arrivalDate,
+  )) {
+    if (s.userId && (s.userEmail || !directory.has(s.userId)))
+      directory.set(s.userId, { uid: s.userId, email: s.userEmail || "" });
+  }
+  for (const u of users) directory.set(u.uid, u);
+  return directory;
+}
+export function displayName(owner: Owner, people: Owner[]) {
+  const same = people.filter((p) => p.email === owner.email);
+  const name = owner.name ? owner.name + " · " + owner.email : owner.email;
+  return name && same.length > 1
+    ? name + " · compte " + (same.findIndex((p) => p.uid === owner.uid) + 1)
+    : name;
+}
 export type Rate = {
   id: string;
   userId?: string;
@@ -37,7 +55,7 @@ export function elapsed(s: Session) {
   };
 }
 export function report(rows: Session[], rates: Rate[]) {
-  const groups = new Map<number, number>();
+  const groups = new Map<string, { price: number; minutes: number }>();
   const issues = new Map<string, string>();
   let real = 0;
   for (const s of rows) {
@@ -50,13 +68,21 @@ export function report(rows: Session[], rates: Rate[]) {
       : matches.filter((r) => !r.userId);
     if (invalid) issues.set(s.id, "Dates à vérifier");
     if (applied.length !== 1) {
-      issues.set(s.id, applied.length ? "Tarif ambigu" : "Tarif absent");
+      issues.set(
+        s.id,
+        (invalid ? "Dates à vérifier · " : "") +
+          (applied.length ? "Tarif ambigu" : "Tarif absent"),
+      );
       continue;
     }
     const cents = Math.round(applied[0].price * 100);
-    groups.set(cents, (groups.get(cents) || 0) + value);
+    const key = JSON.stringify([s.userId, cents]);
+    groups.set(key, {
+      price: cents,
+      minutes: (groups.get(key)?.minutes || 0) + value,
+    });
   }
-  const lines = Array.from(groups, ([price, m]) => ({
+  const lines = Array.from(groups.values(), ({ price, minutes: m }) => ({
     price,
     hours: Math.ceil(m / 60),
   }));

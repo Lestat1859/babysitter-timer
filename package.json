@@ -22,6 +22,7 @@
     "build": "tsc --noEmit && vite build",
     "test": "vitest run",
     "preview": "vite preview",
+    "test:association": "firebase emulators:exec --config firebase.functions.json --only auth,database --project demo-timer \"node scripts/check-association.mjs\"",
     "test:rules": "firebase emulators:exec --only database,firestore --project demo-timer \"node scripts/check-rules.mjs\"",
     "test:e2e": "playwright test"
   },

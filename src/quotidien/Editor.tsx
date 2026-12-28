@@ -1,4 +1,5 @@
 import { ReactNode, useEffect, useRef, useState } from "react";
+import { useBlocker, useBeforeUnload } from "react-router-dom";
 export function Editor({
   title,
   children,
@@ -29,6 +30,13 @@ export function Editor({
       if (trigger instanceof HTMLElement) trigger.focus();
     };
   }, []);
+  useBlocker(() => busy || (dirty && !confirm("Abandonner la saisie ?")));
+  useBeforeUnload((e) => {
+    if (dirty) {
+      e.preventDefault();
+      e.returnValue = true;
+    }
+  });
   function cancel() {
     if (!busy && (!dirty || confirm("Abandonner la saisie ?"))) close();
   }

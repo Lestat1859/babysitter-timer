@@ -1,4 +1,7 @@
 import { test, expect } from "@playwright/test";
+test.beforeEach(async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-12-28T15:00Z"));
+});
 test("R01 R13 R16 navigation", async ({ page: p }) => {
   await p.setViewportSize({ width: 320, height: 780 });
   await p.goto("/admin?profil=user");
@@ -182,6 +185,9 @@ test("recette responsive, thèmes, cibles et zoom 200 %", async ({
     }
   }
 });
+test.beforeEach(async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-12-28T15:00Z"));
+});
 test("R01 R15 droits, panne puis nouvelle lecture, changement de compte", async ({
   page: p,
 }) => {
@@ -197,4 +203,41 @@ test("R01 R15 droits, panne puis nouvelle lecture, changement de compte", async 
   await p.goto("/admin/tarifs?profil=disabled");
   await expect(p.getByText("Changer de compte")).toBeVisible();
   await expect(p.locator(".daily")).toHaveCount(0);
+});
+test("association Firebase vérifiée et UID unique", async ({ page: p }) => {
+  await p.goto("/admin/utilisateurs?profil=admin");
+  await p.getByText("Ajouter un compte").click();
+  const dialog = p.getByRole("dialog");
+  await dialog.getByLabel("UID").fill("lea");
+  await dialog.getByLabel("E-mail").fill("autre@example.com");
+  await dialog.getByText("Enregistrer").click();
+  await expect(dialog.getByRole("alert")).toContainText("déjà associé");
+  await dialog.getByLabel("UID").fill("sam");
+  await dialog.getByText("Enregistrer").click();
+  await expect(dialog.getByRole("alert")).toContainText("correspond");
+  await dialog.getByLabel("E-mail").fill("sam@example.com");
+  await dialog.getByText("Enregistrer").click();
+  await expect(p.getByText(/sam@example.com/)).toContainText("Utilisateur");
+  await p.getByText(/sam@example.com/).click();
+  p.once("dialog", (d) => d.accept());
+  await p.getByText("Supprimer le profil").click();
+  await expect(p.getByText(/sam@example.com/)).toHaveCount(0);
+});
+test("R07 R09 homonymes et arrivée sans période", async ({ page: p }) => {
+  await p.clock.setFixedTime(new Date("2026-12-28T15:00Z"));
+  await p.goto("/?profil=admin&scenario=ambiguous");
+  await expect(p.getByText("Dates à vérifier hors période")).toBeVisible();
+  await expect(p.locator(".totals")).toContainText("132 €");
+  const person = p.getByLabel("Personne");
+  await person.selectOption("twin");
+  await expect(p.getByText("Aucune garde ce mois-ci")).toBeVisible();
+  await person.selectOption("lea");
+  const selected = await person.locator("option:checked").innerText();
+  await p.evaluate(() =>
+    Object.defineProperty(navigator, "clipboard", { value: null }),
+  );
+  await p.getByText("Copier le bilan").click();
+  const text = await p.locator("textarea").inputValue();
+  expect(text).toContain(selected);
+  expect(text).toContain("compte");
 });

@@ -37,7 +37,10 @@ export function Accounts({
     .filter(
       (u) =>
         (!Object.hasOwn(filters, filter) || filters[filter](u)) &&
-        u.email.toLowerCase().includes(search.trim().toLowerCase()),
+        [u.name, u.email]
+          .join(" ")
+          .toLowerCase()
+          .includes(search.trim().toLowerCase()),
     )
     .sort(
       (a, b) =>
@@ -104,7 +107,8 @@ export function Accounts({
             key={u.uid}
             onClick={() => edit(u)}
           >
-            <b>{u.email[0]?.toUpperCase()}</b> {u.email} · {roleName(u.role)} ·{" "}
+            <b>{u.email[0]?.toUpperCase()}</b> {u.name} {u.email} ·{" "}
+            {roleName(u.role)} ·{" "}
             {u.isActive ? "Actif" : u.pending ? "En attente" : "Désactivé"} ›
           </button>
         ))}

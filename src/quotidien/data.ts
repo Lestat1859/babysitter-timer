@@ -1,9 +1,9 @@
-import { get, ref } from "firebase/database";
+import { get, ref, runTransaction } from "firebase/database";
 import { firebaseDatabase } from "../utils/firebase";
 import { getAllAuthorizedUsers } from "../services/AuthorizedUsersService";
 import { fetchBabySittingsFromFireBase } from "../services/BabySittingService";
 import type { IAuth } from "../interfaces/IAuth";
-import type { Rate } from "./report";
+import { Rate, conflict } from "./report";
 import { day } from "./calendar";
 export const prices = () => ref(firebaseDatabase, "PriceTimeInterval/");
 function civil(d: unknown) {
@@ -31,3 +31,35 @@ export async function load(user: IAuth) {
   return { sessions, users, rates };
 }
 export type Data = Awaited<ReturnType<typeof load>>;
+
+export async function writeRate(previous: Rate | undefined, next?: Rate) {
+  const result = await runTransaction(
+    prices(),
+    (raw) => {
+      if (raw === null && previous) return null;
+      const rates = decodeRates(raw);
+      if (previous) {
+        const old = rates.find((r) => r.id === previous.id);
+        if (
+          !old ||
+          old.begin !== previous.begin ||
+          old.end !== previous.end ||
+          old.price !== previous.price ||
+          old.userId !== previous.userId
+        )
+          return undefined;
+      }
+      const updated = { ...raw };
+      if (next) {
+        const overlap = conflict(rates, next);
+        if (overlap) throw Error("Conflit · " + overlap.begin);
+        const { id, ...fields } = next;
+        updated[id] = fields;
+      } else if (previous) delete updated[previous.id];
+      return updated;
+    },
+    { applyLocally: false },
+  );
+  if (!result.committed)
+    throw Error("Tarif modifié ailleurs. Actualisez la page.");
+}

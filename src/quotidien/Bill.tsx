@@ -11,6 +11,7 @@ function Copy({ text }: { text: string }) {
   return (
     <>
       <button
+        className="primary copy"
         disabled={!text || status === "busy"}
         onClick={async () => {
           set("busy");
@@ -88,7 +89,7 @@ export function Bill({
       {issues.size ? (
         <p role="alert">
           Bilan incomplet ·{" "}
-          {Array.from(issues.values()).some((i) => i.startsWith("Tarif")) && (
+          {Array.from(issues.values()).some((i) => i.includes("Tarif")) && (
             <Link to="/admin/tarifs?historique=1">Vérifier les tarifs</Link>
           )}{" "}
           Corrigez les lignes signalées.

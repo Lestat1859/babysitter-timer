@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { runTransaction } from "firebase/database";
-import { Data, decodeRates, prices } from "./data";
-import { covers, conflict, Rate } from "./report";
+
+import { Data, writeRate } from "./data";
+import { covers, conflict, Rate, directoryFor, displayName } from "./report";
 import { day } from "./calendar";
 import { Editor } from "./Editor";
 import { euro } from "./Bill";
@@ -11,46 +11,15 @@ const period = (r: Rate) =>
   "Du " +
   date(r.begin) +
   (r.end ? " au " + date(r.end) + " inclus" : " sans fin");
-async function write(previous: Rate | undefined, next?: Rate) {
-  const result = await runTransaction(
-    prices(),
-    (raw) => {
-      if (raw === null && previous) return null;
-      const rates = decodeRates(raw);
-      if (previous) {
-        const old = rates.find((r) => r.id === previous.id);
-        if (
-          !old ||
-          old.begin !== previous.begin ||
-          old.end !== previous.end ||
-          old.price !== previous.price ||
-          old.userId !== previous.userId
-        )
-          return undefined;
-      }
-      const updated = { ...raw };
-      if (next) {
-        const overlap = conflict(rates, next);
-        if (overlap) throw Error("Conflit · " + period(overlap));
-        const { id, ...fields } = next;
-        updated[id] = fields;
-      } else if (previous) delete updated[previous.id];
-      return updated;
-    },
-    { applyLocally: false },
-  );
-  if (!result.committed)
-    throw Error("Tarif modifié ailleurs. Actualisez la page.");
-}
 export function Rates({ data, refresh }: { data: Data; refresh: () => void }) {
   const [params, change] = useSearchParams();
   const active = !params.has("historique");
   const scope = params.get("scope") ?? "*";
   const [editing, edit] = useState<Rate | "new">();
-  const identities = new Map(data.users.map((u) => [u.uid, u.email]));
-  for (const s of data.sessions)
-    if (s.userId && !identities.has(s.userId))
-      identities.set(s.userId, s.userEmail || s.userId);
+  const people = Array.from(directoryFor(data.users, data.sessions).values());
+  const identities = new Map(
+    people.map((p) => [p.uid, displayName(p, people) || p.uid]),
+  );
   for (const r of data.rates)
     if (r.userId && !identities.has(r.userId))
       identities.set(r.userId, r.userId);
@@ -198,7 +167,7 @@ function RateEditor({
           )
         )
           return false;
-        await write(r, next);
+        await writeRate(r, next);
         return true;
       }}
       remove={
@@ -212,7 +181,7 @@ function RateEditor({
                 )
               )
                 return false;
-              await write(r);
+              await writeRate(r);
               return true;
             }
           : undefined

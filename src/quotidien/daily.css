@@ -261,3 +261,42 @@
 .daily .flex :is(button, a) {
   min-width: 44px;
 }
+.daily .bar a {
+  text-decoration: none;
+  font-weight: 650;
+}
+.daily .bar > a {
+  font-weight: 750;
+}
+.daily .session small {
+  display: block;
+  font-weight: 400;
+  color: var(--ink);
+  font-size: 14px;
+}
+.daily .session b {
+  white-space: nowrap;
+}
+.daily .period {
+  align-items: flex-end;
+  margin-bottom: 16px;
+}
+.daily .copy {
+  margin-right: 12px;
+}
+.daily main {
+  padding-bottom: 32px;
+}
+@media (max-width: 600px) {
+  .daily .period strong {
+    flex: 1;
+    text-align: center;
+    padding: 10px 0;
+  }
+  .daily .period label {
+    flex-basis: 100%;
+  }
+  .daily .copy {
+    width: 100%;
+  }
+}

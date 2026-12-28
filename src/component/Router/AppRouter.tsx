@@ -5,6 +5,8 @@ import AuthContext from "../../context/auth-context";
 import {
   createBrowserRouter,
   RouterProvider,
+  ScrollRestoration,
+  Navigate,
   Routes,
   Route,
 } from "react-router-dom";
@@ -29,6 +31,8 @@ function AppRoutes() {
     <Routes>
       <Route path="/" element={<AuthContainer />} />
       <Route path="/login" element={<AuthContainer />} />
+      <Route path="/admin/*" element={<Navigate to="/login" replace />} />
+      <Route path="/babysitting/*" element={<Navigate to="/login" replace />} />
       <Route path="*" element={<ErrorPage />} />
     </Routes>
   );
@@ -41,9 +45,13 @@ function AuthProvider({ children }: { children: React.ReactNode }) {
   const [pendingApproval, setPendingApproval] = useState(false);
 
   useEffect(() => {
+    let previousUid: string | undefined;
     let stopProfile: (() => void) | undefined;
     const stopAuth = firebaseAuth.onAuthStateChanged((user) => {
       stopProfile?.();
+      if (previousUid && previousUid !== user?.uid)
+        sessionStorage.removeItem("selection:" + previousUid);
+      previousUid = user?.uid;
       setResolved(!user);
       setCurrentUser(defaultAuth);
       setPendingApproval(false);
@@ -51,6 +59,8 @@ function AuthProvider({ children }: { children: React.ReactNode }) {
       if (!user) return;
       stopProfile = watchAuthorizedUser(user.uid, (profile) => {
         if (firebaseAuth.currentUser !== user) return;
+        if (!profile?.isActive || profile.role !== "admin")
+          sessionStorage.removeItem("selection:" + user.uid);
         setResolved(true);
         setAccessDenied(!profile || (!profile.isActive && !profile.pending));
         setPendingApproval(!!profile?.pending && !profile.isActive);
@@ -86,7 +96,10 @@ function AuthProvider({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <AuthContext.Provider value={currentUser}>{children}</AuthContext.Provider>
+    <AuthContext.Provider value={currentUser}>
+      {children}
+      <ScrollRestoration />
+    </AuthContext.Provider>
   );
 }
 

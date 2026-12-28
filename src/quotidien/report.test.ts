@@ -69,3 +69,14 @@ test("une nouvelle garde longue utilise les minutes réelles enregistrées", () 
   };
   expect(report([long], [base])).toMatchObject({ real: 2940, hours: 49 });
 });
+test("ne pas arrondir ensemble les heures de deux UID au même prix", () => {
+  expect(report([shifts[0], { ...shifts[1], userId: "b" }], [base]).total).toBe(
+    4800,
+  );
+});
+test("conserver les deux diagnostics pour des dates et un tarif invalides", () => {
+  const bad = { ...shifts[0], departureDate: shifts[0].arrivalDate };
+  expect(report([bad], []).issues.get(bad.id)).toMatch(
+    /Dates à vérifier.*Tarif absent/,
+  );
+});
