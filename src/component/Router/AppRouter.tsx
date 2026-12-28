@@ -16,7 +16,10 @@ import { defaultAuth } from "../../interfaces/IAuth";
 import ErrorPage from "../Error/ErrorPage";
 import AccessDenied from "../Auth/AccessDenied";
 import PendingApproval from "../Auth/PendingApproval";
-import { watchAuthorizedUser } from "../../services/AuthorizedUsersService";
+import {
+  recordIdentity,
+  watchAuthorizedUser,
+} from "../../services/AuthorizedUsersService";
 
 function AppRoutes() {
   const user = React.useContext(AuthContext);
@@ -61,6 +64,10 @@ function AuthProvider({ children }: { children: React.ReactNode }) {
         if (firebaseAuth.currentUser !== user) return;
         if (!profile?.isActive || profile.role !== "admin")
           sessionStorage.removeItem("selection:" + user.uid);
+        if (!profile && user.email)
+          void recordIdentity(user.uid, user.email).catch(() =>
+            console.warn("Association indisponible. Reconnectez-vous."),
+          );
         setResolved(true);
         setAccessDenied(!profile || (!profile.isActive && !profile.pending));
         setPendingApproval(!!profile?.pending && !profile.isActive);

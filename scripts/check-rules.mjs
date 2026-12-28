@@ -72,8 +72,16 @@ async function test() {
   await noRates(tree);
   const bob = client('bob');
   await denied(set(ref(manager,'access/bob'),{...pending,email:'bob@example.org',isActive:true}));
-  await set(ref(bob.tree,'access/bob'),{...pending,email:'bob@example.org',createdBy:'bob',pending:true});
-  assert.equal(await approvePendingProfile(ref(manager,'access/bob')),true);
+  const identity=ref(bob.tree,'identities/bob');
+  await denied(set(identity,'wrong@example.org'));
+  await denied(set(ref(tree,'identities/bob'),'alice@example.org'));
+  await set(identity,'bob@example.org');
+  await denied(get(ref(tree,'identities/bob')));
+  await denied(get(ref(manager,'identities')));
+  assert.equal((await get(ref(manager,'identities/bob'))).val(),'bob@example.org');
+  await denied(set(ref(manager,'access/bob'),{...pending,email:'other@example.org',isActive:true}));
+  await set(ref(manager,'access/bob'),{...pending,email:'bob@example.org',isActive:true});
+  await denied(set(ref(tree,'access/bob'),null));
   await denied(set(ref(manager,'access/bob/email'),'wrong@example.org'));
   await denied(get(ref(bob.tree,'sessions/a')));
   await denied(set(ref(bob.tree,'sessions/a'),null));
@@ -83,9 +91,11 @@ async function test() {
   assert.ok((await get(ref(manager,'PriceTimeInterval'))).exists());
   assert.equal(await approvePendingProfile(ref(manager,'access/bob')),false);
   assert.equal((await get(ref(manager,'access/bob/role'))).val(),'admin');
-  await denied(set(ref(manager,'access/bob'),null));
+
   await set(ref(manager,'access/bob/isActive'),false);
   await noRates(bob.tree);
+  await set(ref(manager,'access/bob'),null);
+  assert.equal((await get(ref(manager,'access/bob'))).exists(),false);
   await set(ref(manager,'access/alice/isActive'),false);
   assert.equal(await approvePendingProfile(aliceProfile),false);
   assert.equal((await get(self)).val().isActive,false);

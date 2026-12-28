@@ -209,6 +209,12 @@ function ProfileEditor({
           : undefined
       }
     >
+      {!p && (
+        <p>
+          Le titulaire doit s’être connecté une fois à cette application.
+          Vérifiez l’UID et l’adresse dans Firebase Authentication.
+        </p>
+      )}
       <label>
         UID Firebase existant
         <input

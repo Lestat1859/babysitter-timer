@@ -8,7 +8,7 @@ export default defineConfig({
   resolve: {
     alias: [
       {
-        find: /^(?:.*\/utils\/firebase|firebase\/(?:auth|analytics|database|functions))$/,
+        find: /^(?:.*\/utils\/firebase|firebase\/(?:auth|analytics|database))$/,
         replacement: resolve("e2e/firebase.mjs"),
       },
     ],

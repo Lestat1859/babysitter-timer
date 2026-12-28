@@ -2,14 +2,18 @@ import { approvePendingProfile } from "./approvePendingProfile.mjs";
 import {
   DataSnapshot,
   get,
+  query,
+  orderByChild,
+  equalTo,
+  limitToFirst,
+  set,
   onValue,
   ref,
   serverTimestamp,
   runTransaction,
   update,
 } from "firebase/database";
-import { getFunctions, httpsCallable } from "firebase/functions";
-import { firebaseApp, firebaseDatabase } from "../utils/firebase";
+import { firebaseDatabase } from "../utils/firebase";
 import {
   IAuthorizedUser,
   CreateAuthorizedUserInput,
@@ -53,17 +57,20 @@ export async function getAllAuthorizedUsers(): Promise<IAuthorizedUser[]> {
 }
 
 export async function createAuthorizedUser(input: CreateAuthorizedUserInput) {
-  if (!input.pending) {
-    const associate = httpsCallable(
-      getFunctions(firebaseApp, "europe-west1"),
-      "associateProfile",
-    );
-    await associate(input);
-    return;
-  }
   const { uid, ...fields } = input;
+  const target = profile(uid);
+  if (!input.pending) {
+    const identity = await get(ref(firebaseDatabase, "identities/" + uid));
+    if (!identity.exists())
+      throw Error(
+        "Ce compte doit d’abord se connecter à l’application. Vérifiez aussi l’UID.",
+      );
+    if (identity.val().toLowerCase() !== input.email.trim().toLowerCase())
+      throw Error("L’adresse ne correspond pas à cet UID.");
+    fields.email = identity.val();
+  }
   const result = await runTransaction(
-    profile(uid),
+    target,
     (current) =>
       current === null
         ? {
@@ -92,11 +99,33 @@ export async function updateAuthorizedUser(
   });
 }
 
+// Seul le titulaire du jeton Firebase peut enregistrer son adresse.
+export function recordIdentity(uid: string, email: string) {
+  return set(ref(firebaseDatabase, "identities/" + uid), email);
+}
+
 export async function deleteAuthorizedUser(uid: string) {
-  await httpsCallable(
-    getFunctions(firebaseApp, "europe-west1"),
-    "removeProfile",
-  )({ uid });
+  const target = profile(uid);
+  const links = await Promise.all(
+    ["sessions", "PriceTimeInterval"].map((path) =>
+      get(
+        query(
+          ref(firebaseDatabase, path),
+          orderByChild("userId"),
+          equalTo(uid),
+          limitToFirst(1),
+        ),
+      ),
+    ),
+  );
+  if (links.some((link) => link.exists()))
+    throw Error("Historique associé. Désactivez le compte.");
+  const result = await runTransaction(
+    target,
+    (current) => (current?.pending ? undefined : null),
+    { applyLocally: false },
+  );
+  if (!result.committed) throw Error("Profil modifié. Actualisez la liste.");
 }
 
 export async function toggleUserActiveStatus(uid: string, isActive: boolean) {

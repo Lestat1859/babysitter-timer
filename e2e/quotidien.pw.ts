@@ -204,7 +204,7 @@ test("R01 R15 droits, panne puis nouvelle lecture, changement de compte", async 
   await expect(p.getByText("Changer de compte")).toBeVisible();
   await expect(p.locator(".daily")).toHaveCount(0);
 });
-test("association Firebase vérifiée et UID unique", async ({ page: p }) => {
+test("association après connexion et UID unique", async ({ page: p }) => {
   await p.goto("/admin/utilisateurs?profil=admin");
   await p.getByText("Ajouter un compte").click();
   const dialog = p.getByRole("dialog");
@@ -212,6 +212,9 @@ test("association Firebase vérifiée et UID unique", async ({ page: p }) => {
   await dialog.getByLabel("E-mail").fill("autre@example.com");
   await dialog.getByText("Enregistrer").click();
   await expect(dialog.getByRole("alert")).toContainText("déjà associé");
+  await dialog.getByLabel("UID").fill("inconnu");
+  await dialog.getByText("Enregistrer").click();
+  await expect(dialog.getByRole("alert")).toContainText("se connecter");
   await dialog.getByLabel("UID").fill("sam");
   await dialog.getByText("Enregistrer").click();
   await expect(dialog.getByRole("alert")).toContainText("correspond");
@@ -240,4 +243,16 @@ test("R07 R09 homonymes et arrivée sans période", async ({ page: p }) => {
   const text = await p.locator("textarea").inputValue();
   expect(text).toContain(selected);
   expect(text).toContain("compte");
+});
+
+test("refuser le retrait si une garde vient d’être ajoutée", async ({
+  page,
+}) => {
+  await page.goto("/admin/utilisateurs?profil=admin&scenario=lateSession");
+  await page.getByText(/sam@example.com/).click();
+  page.once("dialog", (d) => d.accept());
+  await page.getByText("Supprimer le profil").click();
+  await expect(page.getByRole("alert")).toContainText("Historique associé");
+  await page.getByText("Annuler").click();
+  await expect(page.getByText(/sam@example.com/)).toBeVisible();
 });

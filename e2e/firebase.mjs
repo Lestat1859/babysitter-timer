@@ -44,9 +44,11 @@ export function ref(_, path) {
   return path;
 }
 export { ref as child };
-export const query = (path) => path,
-  equalTo = query,
-  orderByChild = query;
+export const query = (path, field, uid) =>
+  path === "/sessions" ? path : { path, field, uid };
+export const equalTo = (v) => v,
+  orderByChild = (v) => v,
+  limitToFirst = (v) => v;
 const sessions =
   JSON.parse(sessionStorage.sessions || "null") ||
   Object.fromEntries(
@@ -68,6 +70,7 @@ if (scenario === "overnight") {
   };
 }
 export async function set(path, data) {
+  if (path.startsWith("identities/")) return;
   if (!path.startsWith("/sessions/")) unsupported();
   if (scenario === "retry" && !sessionStorage.failed) {
     sessionStorage.failed = "1";
@@ -77,6 +80,7 @@ export async function set(path, data) {
   sessionStorage.sessions = JSON.stringify(sessions);
 }
 const data = {
+  "identities/sam": "sam@example.com",
   access: users,
   "/sessions": mode === "empty" ? null : sessions,
   "PriceTimeInterval/": {
@@ -139,7 +143,8 @@ export async function runTransaction(path, change) {
   if (path !== "access/zoe") {
     const id = path.split("/").pop();
     const result = change(users[id] ?? null);
-    if (result !== undefined) users[id] = result;
+    if (result === null) delete users[id];
+    else if (result !== undefined) users[id] = result;
     return {
       committed: result !== undefined,
       snapshot: snapshot(id, users[id]),
@@ -169,6 +174,20 @@ function snapshot(key, value) {
   };
 }
 export async function get(path) {
+  if (typeof path === "object") {
+    if (scenario === "lateSession" && path.path === "sessions")
+      sessions.late = {
+        ...sessions.s5,
+        userId: "sam",
+        userEmail: users.sam.email,
+      };
+    const records =
+      path.path === "sessions" ? sessions : data["PriceTimeInterval/"];
+    return snapshot(
+      path.path,
+      Object.values(records || {}).find((v) => v[path.field] === path.uid),
+    );
+  }
   if (scenario === "readError" && path === "/sessions" && attempts++ < 2)
     throw Error("offline");
   if (mode !== "admin" && (path === "access" || path === "PriceTimeInterval/"))
@@ -207,18 +226,9 @@ if (scenario === "third")
     userEmail: users.camille.email,
   };
 let attempts = 0;
-export const firebaseApp = {};
-export const getFunctions = () => ({});
-export const httpsCallable = (_, name) => async (input) => {
-  if (name === "removeProfile") {
-    delete users[input.uid];
-    return;
-  }
-  if (input.uid !== "sam" || input.email !== "sam@example.com")
-    throw Error("Aucun compte ne correspond.");
-  users[input.uid] = { ...profile(input.uid, input.role), ...input };
-};
 if (scenario === "ambiguous") {
   users.twin = { ...profile("twin", "user"), email: users.lea.email };
   sessions.undated = { ...sessions.s5, arrivalDate: "invalid" };
 }
+
+if (scenario === "lateSession") users.sam = profile("sam", "user");

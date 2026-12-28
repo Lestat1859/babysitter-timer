@@ -19,11 +19,29 @@ Les modifications du profil sont suivies en temps réel. Les règles contrôlent
 chaque requête. Une désactivation interdit les accès aux présences et aux tarifs,
 sans effacer les données déjà téléchargées.
 
-Les utilisateurs actifs peuvent consulter les tarifs, y compris les tarifs
-individualisés, et gérer leurs propres présences. Pour lire leurs sessions,
+Seuls les administrateurs actifs peuvent lire et modifier les tarifs. Les
+utilisateurs actifs peuvent gérer leurs propres présences. Pour lire leurs sessions,
 ils doivent filtrer la requête par userId égal à leur UID. Les administrateurs
 gèrent les tarifs et les sessions de tous les utilisateurs. Les données
 historiques Iloukia sont réservées aux administrateurs en lecture seule.
+
+## Association manuelle et retrait
+
+Quand un compte authentifié sans profil se connecte, le client enregistre
+son adresse sous `identities/{uid}`. Les règles exigent que l’UID et l’adresse
+correspondent au jeton Firebase. Un administrateur actif peut vérifier une
+adresse par UID, sans pouvoir lister cette branche. L’ajout manuel compare
+l’adresse à cette dernière connexion. Il ne consulte pas l’annuaire Auth en
+direct et ne prouve pas la possession de la boîte mail. Vérifier le compte
+dans la console avant l’attribution de droits. Une inscription avec demande
+d’accès conserve son parcours d’approbation habituel.
+
+L’application vérifie les gardes et tarifs avant de proposer le retrait et
+les relit à la confirmation. Le contrôle des liens est côté client. Les règles
+réservent le retrait à un autre administrateur actif, sans pouvoir garantir
+l’absence de références concurrentes sur les deux autres branches. Le retrait
+ne supprime ni les gardes, ni les prix, ni le compte Auth, ni la dernière
+adresse enregistrée. Préférer la désactivation en cas de doute.
 
 ## Vérifications et publication
 

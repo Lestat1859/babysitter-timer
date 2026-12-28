@@ -1,5 +1,0 @@
-{
-  "emulators": { "auth": { "port": 9099 }, "database": { "port": 9000 } },
-  "functions": { "source": "functions", "codebase": "quotidien" },
-  "database": { "rules": "database.rules.json" }
-}
