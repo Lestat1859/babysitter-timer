@@ -6,7 +6,7 @@
       ".read": "auth != null && root.child('access').child(auth.uid).child('isActive').val() == true && root.child('access').child(auth.uid).child('role').val() == 'admin'"
     },
     "PriceTimeInterval": {
-      ".read": "auth != null && root.child('access').child(auth.uid).child('isActive').val() == true && (root.child('access').child(auth.uid).child('role').val() == 'admin' || root.child('access').child(auth.uid).child('role').val() == 'user')",
+      ".read": "auth != null && root.child('access').child(auth.uid).child('isActive').val() == true && root.child('access').child(auth.uid).child('role').val() == 'admin'",
       ".write": "auth != null && root.child('access').child(auth.uid).child('isActive').val() == true && root.child('access').child(auth.uid).child('role').val() == 'admin'",
       "$id": {
         ".validate": "newData.hasChildren(['begin','price']) && newData.child('begin').isString() && newData.child('price').isNumber() && newData.child('price').val() > 0"
@@ -20,7 +20,7 @@
       "$id": {
         ".read": "auth != null && root.child('access').child(auth.uid).child('isActive').val() == true && root.child('access').child(auth.uid).child('role').val() == 'admin' || (auth != null && root.child('access').child(auth.uid).child('isActive').val() == true && (root.child('access').child(auth.uid).child('role').val() == 'admin' || root.child('access').child(auth.uid).child('role').val() == 'user') && data.child('userId').val() == auth.uid)",
         ".write": "auth != null && root.child('access').child(auth.uid).child('isActive').val() == true && root.child('access').child(auth.uid).child('role').val() == 'admin' || (auth != null && root.child('access').child(auth.uid).child('isActive').val() == true && (root.child('access').child(auth.uid).child('role').val() == 'admin' || root.child('access').child(auth.uid).child('role').val() == 'user') && (!data.exists() || data.child('userId').val() == auth.uid) && (!newData.exists() || (newData.child('userId').val() == auth.uid && newData.child('userEmail').val() == auth.token.email)))",
-        ".validate": "newData.hasChildren(['userId','userEmail','arrivalDate','departureDate','duration']) && newData.child('departureDate').val() > newData.child('arrivalDate').val()",
+        ".validate": "newData.hasChildren(['userId','userEmail','arrivalDate','departureDate','duration']) && newData.child('departureDate').val() > newData.child('arrivalDate').val() && (root.child('access').child(auth.uid).child('role').val() != 'admin' || (newData.child('userId').isString() && newData.child('userId').val().matches(/^[^.#$\\[\\]\\/]+$/) && (newData.child('userEmail').val() == root.child('access').child(newData.child('userId').val()).child('email').val() || (data.exists() && newData.child('userEmail').val() == data.child('userEmail').val()))))",
         "userId": {
           ".validate": "newData.isString() && (!data.exists() || newData.val() == data.val())"
         },

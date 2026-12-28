@@ -15,7 +15,7 @@ const fs = address('FIRESTORE_EMULATOR_HOST');
 const db = address('FIREBASE_DATABASE_EMULATOR_HOST');
 function client(uid) {
   const app = initializeApp({projectId,databaseURL},uid);
-  const options = {mockUserToken:{sub:uid,email:uid+'@example.org'}};
+  const options = uid==='anonymous'?{}:{mockUserToken:{sub:uid,email:uid+'@example.org'}};
   const store = getFirestore(app);
   const tree = getDatabase(app);
   connectFirestoreEmulator(store,...fs,options);
@@ -23,6 +23,11 @@ function client(uid) {
   return {profile:doc(store,'authorizedUsers',uid),tree};
 }
 const denied = promise => assert.rejects(promise,/permission|insufficient/i);
+async function noRates(tree){
+  await denied(get(ref(tree,'PriceTimeInterval')));
+  await denied(get(ref(tree,'PriceTimeInterval/a')));
+  await denied(set(ref(tree,'PriceTimeInterval/a'),{begin:'2026-01-01',price:12}));
+}
 async function test() {
   const {profile,tree} = client('alice');
   const pending = {createdAt:1,updatedAt:1,role:'user',isActive:false,email:'alice@example.org',createdBy:'alice'};
@@ -34,6 +39,8 @@ async function test() {
   assert.equal((await get(self)).val().isActive,false);
   await denied(set(self,{...pending,isActive:true}));
   await denied(get(ref(tree,'access')));
+  await noRates(client('anonymous').tree);
+  await noRates(tree);
   const manager = client('manager').tree;
   const seed = await fetch('http://'+db.join(':')+'/access/manager.json?ns=demo-timer-default-rtdb',{
     method:'PUT',headers:{Authorization:'Bearer owner'},body:JSON.stringify({...pending,role:'admin',isActive:true})
@@ -55,10 +62,14 @@ async function test() {
   const data = {arrivalDate:1,departureDate:60001,duration:{minutes:1},userId:'alice',userEmail:pending.email};
   await denied(set(entry,{...data,departureDate:0}));
   await set(entry,data);
+  await denied(set(ref(manager,'sessions/bad'),{...data,userEmail:'autre@example.org'}));
+  await set(ref(manager,'sessions/managed'),data);
+  await denied(set(ref(manager,'sessions/managed'),{...data,userId:'manager'}));
+  await set(ref(manager,'sessions/managed'),null);
   assert.ok((await get(mine)).exists());
   await denied(get(sessions));
   await denied(set(entry,{...data,userId:'bob'}));
-  await denied(set(ref(tree,'PriceTimeInterval/a'),1));
+  await noRates(tree);
   const bob = client('bob');
   await set(ref(manager,'access/bob'),{...pending,email:'bob@example.org',isActive:true});
   await denied(get(ref(bob.tree,'sessions/a')));
@@ -66,6 +77,7 @@ async function test() {
   await set(ref(manager,'access/bob/role'),'admin');
   assert.ok((await get(ref(bob.tree,'sessions'))).exists());
   await set(ref(bob.tree,'PriceTimeInterval/a'),{begin:new Date().toISOString(),price:5});
+  assert.ok((await get(ref(manager,'PriceTimeInterval'))).exists());
   assert.equal(await approvePendingProfile(ref(manager,'access/bob')),false);
   assert.equal((await get(ref(manager,'access/bob/role'))).val(),'admin');
   await set(ref(manager,'access/bob'),null);
@@ -73,6 +85,7 @@ async function test() {
   assert.equal(await approvePendingProfile(aliceProfile),false);
   assert.equal((await get(self)).val().isActive,false);
   await denied(get(mine));
+  await noRates(tree);
   await denied(get(ref(bob.tree,'sessions')));
   console.log('Permissions OK');
 }

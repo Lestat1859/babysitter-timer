@@ -1,5 +1,9 @@
 // Adaptateur en mémoire chargé uniquement par le serveur de captures.
-const mode = new URLSearchParams(location.search).get("profil");
+const params = new URLSearchParams(location.search);
+const mode = params.get("profil") ?? sessionStorage.profile;
+sessionStorage.profile = mode || "";
+if (params.has("profil"))
+  sessionStorage.scenario = params.get("scenario") || "";
 function profile(uid, role) {
   return {
     uid,
@@ -15,16 +19,19 @@ const users = {
   lea: profile("lea", "user"),
   camille: profile("camille", "admin"),
 };
-const scenario = new URLSearchParams(location.search).get("scenario");
+const scenario = sessionStorage.scenario;
 if (["approval", "disabledAfterLoad", "promotedAfterLoad"].includes(scenario)) {
   users.zoe = { ...profile("zoe", "user"), pending: true, isActive: false };
-  users.ancien = { ...profile("ancien", "user"), isActive: false };
+  users.ancien = { ...profile("ancien", "admin"), isActive: false };
   delete users.ancien.pending;
 }
 const currentUser = mode === "admin" ? users.camille : mode ? users.lea : null;
 export const firebaseAuth = {
   currentUser,
-  signOut: async () => location.replace("/login"),
+  signOut: async () => {
+    sessionStorage.clear();
+    location.replace("/login");
+  },
   onAuthStateChanged(callback) {
     callback(currentUser);
     return () => {};
@@ -40,17 +47,19 @@ export { ref as child };
 export const query = (path) => path,
   equalTo = query,
   orderByChild = query;
-const sessions = Object.fromEntries(
-  [5, 12, 19].map((day) => [
-    "s" + day,
-    {
-      arrivalDate: new Date(2026, 11, day, 18),
-      departureDate: new Date(2026, 11, day, 21, 30),
-      userId: "lea",
-      userEmail: users.lea.email,
-    },
-  ]),
-);
+const sessions =
+  JSON.parse(sessionStorage.sessions || "null") ||
+  Object.fromEntries(
+    [5, 12, 19].map((day) => [
+      "s" + day,
+      {
+        arrivalDate: new Date(2026, 11, day, 18),
+        departureDate: new Date(2026, 11, day, 21, 30),
+        userId: "lea",
+        userEmail: users.lea.email,
+      },
+    ]),
+  );
 if (scenario === "overnight") {
   sessions.night = {
     ...sessions.s19,
@@ -59,8 +68,13 @@ if (scenario === "overnight") {
   };
 }
 export async function set(path, data) {
-  if (scenario !== "overnight" || path !== "/sessions/night") unsupported();
-  sessions.night = data;
+  if (!path.startsWith("/sessions/")) unsupported();
+  if (scenario === "retry" && !sessionStorage.failed) {
+    sessionStorage.failed = "1";
+    throw Error("offline");
+  }
+  sessions[path.split("/").pop()] = data;
+  sessionStorage.sessions = JSON.stringify(sessions);
 }
 const data = {
   access: users,
@@ -73,7 +87,11 @@ const data = {
 };
 if (scenario === "legacyRates") {
   data["PriceTimeInterval/"] = {
-    legacy: { begin: new Date(2026, 11, 1).getTime(), end: new Date(2026, 11, 31).getTime(), price: 11 },
+    legacy: {
+      begin: new Date(2026, 11, 1).getTime(),
+      end: new Date(2026, 11, 31).getTime(),
+      price: 11,
+    },
     current: { begin: "2026-12-19T00:00:00.000Z", price: 15, userId: "lea" },
   };
 }
@@ -110,7 +128,23 @@ if (scenario === "seconds") {
   };
 }
 export async function runTransaction(path, change) {
-  if (path !== "access/zoe") unsupported();
+  if (path === "PriceTimeInterval/") {
+    const result = change(data[path]);
+    if (result !== undefined) data[path] = result;
+    return {
+      committed: result !== undefined,
+      snapshot: snapshot(path, data[path]),
+    };
+  }
+  if (path !== "access/zoe") {
+    const id = path.split("/").pop();
+    const result = change(users[id] ?? null);
+    if (result !== undefined) users[id] = result;
+    return {
+      committed: result !== undefined,
+      snapshot: snapshot(id, users[id]),
+    };
+  }
   if (scenario === "disabledAfterLoad") users.zoe.pending = false;
   if (scenario === "promotedAfterLoad")
     Object.assign(users.zoe, { pending: false, role: "admin", isActive: true });
@@ -135,6 +169,10 @@ function snapshot(key, value) {
   };
 }
 export async function get(path) {
+  if (scenario === "readError" && path === "/sessions" && attempts++ < 2)
+    throw Error("offline");
+  if (mode !== "admin" && (path === "access" || path === "PriceTimeInterval/"))
+    throw Error("Forbidden");
   return snapshot(path, data[path]);
 }
 export function onValue(path, callback) {
@@ -145,10 +183,27 @@ function unsupported() {
   throw Error("Captures en lecture seule");
 }
 export {
-  unsupported as update,
   unsupported as push,
-  unsupported as remove,
   unsupported as signOut,
   unsupported as createUserWithEmailAndPassword,
   unsupported as signInWithEmailAndPassword,
 };
+
+export async function update(path, fields) {
+  Object.assign(users[path.split("/")[1]], fields);
+}
+export async function remove(path) {
+  const id = path.split("/").pop();
+  if (path.startsWith("/sessions/")) {
+    delete sessions[id];
+    sessionStorage.sessions = JSON.stringify(sessions);
+  } else delete users[id];
+}
+if (scenario === "missing") data["PriceTimeInterval/"] = null;
+if (scenario === "third")
+  sessions.third = {
+    ...sessions.s5,
+    userId: "camille",
+    userEmail: users.camille.email,
+  };
+let attempts = 0;

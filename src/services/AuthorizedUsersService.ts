@@ -1,5 +1,5 @@
 import { approvePendingProfile } from './approvePendingProfile.mjs';
-import { DataSnapshot, get, onValue, ref, remove, serverTimestamp, set, update } from 'firebase/database';
+import { DataSnapshot, get, onValue, ref, remove, serverTimestamp, runTransaction, update } from 'firebase/database';
 import { firebaseDatabase } from '../utils/firebase';
 import { IAuthorizedUser, CreateAuthorizedUserInput, UpdateAuthorizedUserInput } from '../interfaces/IAuthorizedUser';
 
@@ -27,7 +27,8 @@ export async function getAllAuthorizedUsers(): Promise<IAuthorizedUser[]> {
 
 export async function createAuthorizedUser(input: CreateAuthorizedUserInput) {
   const { uid, ...fields } = input;
-  await set(profile(uid), { ...fields, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
+  const result=await runTransaction(profile(uid), current=>current===null?{ ...fields, createdAt: serverTimestamp(), updatedAt: serverTimestamp() }:undefined,{applyLocally:false});
+  if(!result.committed)throw Error('UID déjà associé');
 }
 
 export function approvePendingUser(uid: string): Promise<boolean> {

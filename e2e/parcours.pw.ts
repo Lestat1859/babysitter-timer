@@ -16,7 +16,13 @@ test("Parcours", async ({ page }, info) => {
       window.scrollTo(0, 0);
     });
     await page.screenshot({
-      path: (process.env.CAPTURES_DIR || "docs/captures") + "/" + info.project.name + "/" + name + ".png",
+      path:
+        (process.env.CAPTURES_DIR || "node_modules/.cache/captures") +
+        "/" +
+        info.project.name +
+        "/" +
+        name +
+        ".png",
       fullPage: true,
       animations: "disabled",
     });
@@ -30,44 +36,35 @@ test("Parcours", async ({ page }, info) => {
   await open("/inconnue");
   await save("04-erreur", "Page introuvable");
   await open("/", "empty");
-  await save("05-accueil-vide", "lea");
+  await save("05-accueil-vide", "Aucune garde");
   await open("/", "user");
-  const menu = page.getByLabel("more actions").first();
-  await menu.waitFor();
-  await save("06-accueil", "lea");
-  await menu.click();
-  await page.getByText("Modifier", { exact: true }).first().click();
-  await save("07-modification", "Mettre à jour");
-  await page.getByRole("button", { name: "Supprimer" }).first().click();
-  await save("08-suppression", "Confirmation de suppression");
+  await save("06-accueil", "Reprendre");
+  await page.locator(".session").first().click();
+  await save("07-modification", "Modifier la garde");
   await open("/babysitting/add", "user");
-  await save("09-ajout", "Enregistrer");
+  await save("09-ajout", "Nouvelle garde");
   await open("/", "admin");
-  await menu.waitFor();
-  await save("10-accueil-admin", "camille");
-  await page.getByTestId("AdminPanelSettingsIcon").first().click();
-  await expect(page).toHaveURL(/admin$/);
-  await save("11-statistiques", "Utilisateurs");
-  await page.getByRole("button", { name: "Utilisateurs" }).click();
+  await save("10-accueil-admin", "132 €");
+  await page.getByText("Statistiques", { exact: true }).click();
+  await save("11-statistiques", "Comptes actifs");
+  await page.getByText("Utilisateurs", { exact: true }).click();
   await save("12-utilisateurs", "lea@example.com");
-  async function dialog(name: string, title: string, add?: string) {
-    const trigger = add
-      ? page.getByLabel(add, { exact: true })
-      : page.getByTestId("EditIcon").first();
+  async function dialog(name: string, button: string, title: string) {
+    const trigger = page.getByRole("button", { name: button }).first();
     await trigger.click();
     await page.getByRole("dialog").waitFor();
     await save(name, title);
     await page.keyboard.press("Escape");
-    await page.getByRole("dialog").waitFor({ state: "hidden" });
+    await expect(trigger).toBeFocused();
   }
+  await dialog("13-ajout-utilisateur", "Ajouter un compte", "UID Firebase");
   await dialog(
-    "13-ajout-utilisateur",
-    "Nouvel utilisateur",
-    "Ajouter un utilisateur",
+    "14-edition-utilisateur",
+    "lea@example.com",
+    "Modifier le compte",
   );
-  await dialog("14-edition-utilisateur", "Modifier l'utilisateur");
-  await page.getByRole("button", { name: "Tarifs" }).click();
-  await save("15-parametres", "Gestion des Tarifs");
-  await dialog("16-ajout-tarif", "Nouveau tarif", "Ajouter un tarif");
-  await dialog("17-edition-tarif", "Modifier le tarif");
+  await page.getByText("Tarifs", { exact: true }).click();
+  await save("15-parametres", "Tarifs horaires");
+  await dialog("16-ajout-tarif", "Nouveau tarif", "Prix");
+  await dialog("17-edition-tarif", "lea@example.com", "Modifier le tarif");
 });

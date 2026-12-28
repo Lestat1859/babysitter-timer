@@ -126,16 +126,16 @@ async function fetchBabySittingsFromFireBase(userAuth: IAuth): Promise<IBabySitt
                 id: key,
                 arrivalDate: new Date(session.arrivalDate),
                 departureDate: new Date(session.departureDate),
-                duration: calculateDurationBetweenTwoDates(new Date(session.arrivalDate), new Date(session.departureDate)),
+                duration: session.duration?.minutes >= 1440 ? {minutes:session.duration.minutes} : calculateDurationBetweenTwoDates(new Date(session.arrivalDate), new Date(session.departureDate)),
                 userId: session.userId,
-                userEmail: session.userEmail || 'Iloukia' // Fallback pour anciennes données
+                userEmail: session.userEmail || '' // Fallback pour anciennes données
             });
         });
 
         return babySittings;
     } catch (error) {
         console.error('Erreur lors de la récupération des sessions depuis Firebase:', error);
-        return [];
+        throw error;
     }
 }
 

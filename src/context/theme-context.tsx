@@ -1,4 +1,4 @@
-import React, { createContext, useState, useMemo, useContext, useEffect } from 'react';
+import React, { createContext, useState, useMemo, useContext } from 'react';
 import { ThemeProvider as MUIThemeProvider, createTheme, alpha } from '@mui/material/styles';
 import { PaletteMode } from '@mui/material';
 import { colors } from '../theme';
@@ -25,16 +25,11 @@ interface ThemeProviderProps {
 export const ThemeProvider: React.FC<ThemeProviderProps> = ({ children }) => {
   // Get stored theme preference or default to 'light'
   const storedTheme = localStorage.getItem('themeMode') as PaletteMode | null;
-  const [mode, setMode] = useState<PaletteMode>(storedTheme || 'dark');
-
-  // Save theme preference to localStorage whenever it changes
-  useEffect(() => {
-    localStorage.setItem('themeMode', mode);
-  }, [mode]);
+  const [mode, setMode] = useState<PaletteMode>(storedTheme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark':'light'));
 
   // Toggle between light and dark mode
   const toggleColorMode = () => {
-    setMode((prevMode) => (prevMode === 'light' ? 'dark' : 'light'));
+    const next=mode==='light'?'dark':'light'; localStorage.setItem('themeMode',next);setMode(next);
   };
 
   // Create the theme based on current mode

@@ -1,0 +1,274 @@
+import { Rates } from "./Rates";
+import { Accounts } from "./Accounts";
+import { useEffect, useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Guard, summary, Owner } from "./Guard";
+import { day, month, shift, minutes, duration, label } from "./calendar";
+import type { IAuth } from "../interfaces/IAuth";
+import { Data, load } from "./data";
+import { selectOwner, report, elapsed } from "./report";
+import { Bill } from "./Bill";
+export function Home({ user }: { user: IAuth }) {
+  const [data, set] = useState<Data>();
+  const [failed, fail] = useState(false);
+  const [attempt, retry] = useState(0);
+  function refresh() {
+    set(undefined);
+    fail(false);
+    retry((n) => n + 1);
+  }
+  useEffect(() => {
+    let current = true;
+    load(user).then(
+      (s) => {
+        if (current) set(s);
+      },
+      () => {
+        if (current) fail(true);
+      },
+    );
+    return () => {
+      current = false;
+    };
+  }, [user, attempt]);
+  if (failed)
+    return (
+      <p role="alert">
+        Lecture impossible <button onClick={refresh}>Réessayer</button>
+      </p>
+    );
+  if (!data) return <p role="status">Chargement…</p>;
+  return <Board user={user} data={data} update={set} refresh={refresh} />;
+}
+function Board({
+  user,
+  data,
+  update,
+  refresh,
+}: {
+  user: IAuth;
+  data: Data;
+  update: (d: Data) => void;
+  refresh: () => void;
+}) {
+  const { sessions, users, rates } = data;
+  const admin = user.isAdmin;
+  const [notice, tell] = useState("");
+  const { pathname, state } = useLocation();
+  const navigate = useNavigate();
+  const period: string =
+    state?.account === user.uid ? state.period || month() : month();
+  const [version, bump] = useState(0);
+  const directory = new Map<string, Owner>();
+  for (const s of sessions)
+    if (s.userId)
+      directory.set(s.userId, { uid: s.userId, email: s.userEmail || "" });
+  for (const u of users)
+    if (u.isActive || directory.has(u.uid)) directory.set(u.uid, u);
+  const people = Array.from(directory.values()).sort((a, b) =>
+    a.email.localeCompare(b.email, "fr"),
+  );
+  const storage = "selection:" + user.uid;
+  const [chosen, choose] = useState(
+    () =>
+      selectOwner(
+        people,
+        sessions,
+        period,
+        sessionStorage.getItem(storage) || "",
+      )?.uid,
+  );
+  const entry = sessions.find(
+    (s) =>
+      pathname === "/babysitting/edit/" + s.id &&
+      (admin || s.userId === user.uid),
+  );
+  const selectedId =
+    entry?.userId ||
+    (pathname === "/babysitting/add" && state?.account === user.uid
+      ? state?.owner
+      : undefined) ||
+    chosen;
+  const owner = admin ? directory.get(selectedId || "") : user;
+  useEffect(() => {
+    if (pathname === "/")
+      window.scrollTo(
+        0,
+        Number(sessionStorage.getItem("scroll:" + user.uid) || 0),
+      );
+  }, [pathname]);
+  const context = { account: user.uid, period, owner: owner?.uid, from: true };
+  useEffect(() => {
+    if (pathname !== "/") return;
+    return () => {
+      sessionStorage.setItem("scroll:" + user.uid, String(window.scrollY));
+    };
+  }, [pathname, user.uid]);
+  function change(value: string, uid = owner?.uid) {
+    if (admin && uid) {
+      choose(uid);
+      sessionStorage.setItem(storage, uid);
+    }
+    tell("");
+    navigate("/", {
+      replace: true,
+      state: { account: user.uid, period: value },
+    });
+  }
+  if (admin && pathname === "/admin/tarifs")
+    return <Rates data={data} refresh={refresh} />;
+  if (
+    admin &&
+    ["/admin/utilisateurs", "/admin/statistiques"].includes(pathname)
+  )
+    return (
+      <Accounts
+        key={pathname}
+        data={data}
+        me={user.uid}
+        stats={pathname.endsWith("statistiques")}
+        refresh={refresh}
+      />
+    );
+  if (!owner)
+    return (
+      <p>
+        Aucune personne disponible{" "}
+        <Link to="/admin/utilisateurs">Utilisateurs</Link>
+      </p>
+    );
+  const history = sessions
+    .filter((s) => s.userId === owner.uid)
+    .sort((a, b) => +b.arrivalDate - +a.arrivalDate);
+  const rows = history.filter(
+    (s) => day(s.arrivalDate).startsWith(period) || !day(s.arrivalDate),
+  );
+  const direct = pathname !== "/";
+  if (
+    direct &&
+    !entry &&
+    admin &&
+    !users.some((u) => u.uid === owner.uid && u.email === owner.email)
+  )
+    return (
+      <p role="alert">
+        Profil à vérifier. <Link to="/">Retour au bilan</Link>
+      </p>
+    );
+  if (direct && !entry && pathname !== "/babysitting/add")
+    return <Link to="/">Retour à la liste</Link>;
+  const form = (
+    <Guard
+      key={pathname + version}
+      user={user}
+      owner={owner}
+      history={history}
+      entry={entry}
+      initial={admin && period !== month() ? period + "-01" : day()}
+      cancel={
+        direct ? () => (state?.from ? navigate(-1) : navigate("/")) : undefined
+      }
+      done={(s, deleted) => {
+        const rest = sessions.filter((x) => x.id !== s.id);
+        update({ ...data, sessions: deleted ? rest : [...rest, s] });
+        change(day(s.arrivalDate).slice(0, 7) || period);
+        tell(
+          deleted
+            ? "Garde supprimée"
+            : "Garde enregistrée · " +
+                duration(minutes(s.arrivalDate, s.departureDate)),
+        );
+        bump(version + 1);
+      }}
+    />
+  );
+  if (direct) return form;
+  const bill = report(rows, rates);
+  return (
+    <>
+      <h1>{admin ? "Bilan Pajemploi" : "Mes gardes"}</h1>
+      {admin && "Garde d’enfants à domicile"}
+      <p role="status">{notice}</p>
+      <div className={admin ? "" : "columns"}>
+        {!admin && form}
+        <section className="panel">
+          <div className="flex">
+            <button
+              aria-label="Mois précédent"
+              onClick={() => change(shift(period, -1))}
+            >
+              ‹
+            </button>
+            <strong>{label(period)}</strong>
+            <button
+              aria-label="Mois suivant"
+              onClick={() => change(shift(period, 1))}
+            >
+              ›
+            </button>
+            {admin && (
+              <>
+                <button onClick={() => change(shift(month(), -1))}>
+                  Mois dernier
+                </button>
+                <label>
+                  Personne
+                  <select
+                    value={owner.uid}
+                    onChange={(e) => change(period, e.target.value)}
+                  >
+                    {people.map((p, i) => (
+                      <option key={p.uid} value={p.uid}>
+                        {p.email || p.uid}
+                        {people.filter((x) => x.email === p.email).length > 1
+                          ? " · compte " + (i + 1)
+                          : ""}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </>
+            )}
+          </div>
+          {admin && (
+            <Bill
+              key={JSON.stringify([owner.uid, period, rows, rates])}
+              bill={bill}
+              identity={owner.email}
+              title={label(period)}
+              count={rows.length}
+            />
+          )}
+          <div className="flex">
+            <h2>
+              {rows.length} garde{rows.length !== 1 ? "s" : ""} ·{" "}
+              {duration(bill.real)}
+            </h2>
+            {admin && owner.email && users.some((u) => u.uid === owner.uid) && (
+              <Link to="/babysitting/add" state={context}>
+                Ajouter
+              </Link>
+            )}
+          </div>
+          {!rows.length && "Aucune garde ce mois-ci"}
+          {rows.map((s) => (
+            <Link
+              className="session"
+              key={s.id}
+              to={"/babysitting/edit/" + s.id}
+              state={context}
+            >
+              {summary(s)} · {duration(elapsed(s).value)}{" "}
+              {admin
+                ? bill.issues.get(s.id)
+                : elapsed(s).invalid
+                  ? "Dates à vérifier"
+                  : ""}{" "}
+              ›
+            </Link>
+          ))}
+        </section>
+      </div>
+    </>
+  );
+}
