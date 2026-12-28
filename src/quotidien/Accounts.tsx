@@ -66,7 +66,7 @@ export function Accounts({
           <h2>Demandes d’accès</h2>
         </>
       ) : (
-        <div className="flex">
+        <div className="filters">
           <label>
             Recherche
             <input

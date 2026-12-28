@@ -15,6 +15,21 @@ test("Parcours", async ({ page }, info) => {
       await document.fonts.ready;
       window.scrollTo(0, 0);
     });
+    const layout = await page.evaluate(() => {
+      const width = document.documentElement.clientWidth;
+      const boxes = (selector: string) =>
+        Array.from(document.querySelectorAll(selector), (el) =>
+          el.getBoundingClientRect(),
+        );
+      const centered = boxes(".bar, main, main > form.panel, dialog[open], .MuiCard-root")
+        .every((box) => Math.abs(box.left + box.right - width) <= 2);
+      const [calendar] = boxes(".columns .period");
+      const [month] = boxes(".columns .period strong");
+      if (calendar && Math.abs(calendar.left + calendar.right - month.left - month.right) > 2)
+        throw new Error("Mois décentré dans la liste des gardes");
+      return { centered, overflow: document.documentElement.scrollWidth - width };
+    });
+    expect.soft(layout, name).toEqual({ centered: true, overflow: 0 });
     await page.screenshot({
       path:
         (process.env.CAPTURES_DIR || "node_modules/.cache/captures") +
@@ -67,4 +82,41 @@ test("Parcours", async ({ page }, info) => {
   await save("15-parametres", "Tarifs horaires");
   await dialog("16-ajout-tarif", "Nouveau tarif", "Prix");
   await dialog("17-edition-tarif", "lea@example.com", "Modifier le tarif");
+});
+
+test("Alignement du calendrier, de la navigation et des filtres", async ({
+  page,
+}, info) => {
+  await page.clock.setFixedTime(new Date("2026-09-10T12:00Z"));
+  const widths = [page.viewportSize()!.width];
+  if (info.project.name === "mobile") widths.push(320);
+  for (const width of widths) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto("/?profil=admin");
+    await page.locator(".period strong").waitFor();
+    const geometry = await page.evaluate(() => {
+      const rect = (selector: string) =>
+        document.querySelector(selector)!.getBoundingClientRect();
+      const left = rect(".period button:first-child");
+      const right = rect(".period button:nth-child(3)");
+      const month = rect(".period strong");
+      return {
+        centered: Math.abs(left.right + right.left - month.left - month.right) < 2,
+        aligned: left.top === right.top && left.top === month.top && left.bottom === month.bottom,
+        menu: rect("nav a:first-child").top === rect("nav a:last-child").top,
+      };
+    });
+    expect(geometry).toEqual({ centered: true, aligned: true, menu: true });
+    for (const name of ["Utilisateurs", "Tarifs"]) {
+      await page.getByRole("link", { name, exact: true }).click();
+      await page.locator(".filters").waitFor();
+      const edges = await page.locator(".filters > *").evaluateAll((items) =>
+        items.map((item) => {
+          const box = item.getBoundingClientRect();
+          return window.innerWidth <= 600 ? box.width : box.bottom;
+        }),
+      );
+      expect(Math.max(...edges) - Math.min(...edges)).toBeLessThan(2);
+    }
+  }
 });

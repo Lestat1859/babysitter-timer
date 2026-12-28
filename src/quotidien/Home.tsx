@@ -185,7 +185,7 @@ function Board({
       <div className={admin ? "" : "columns"}>
         {!admin && form}
         <section className="panel">
-          <div className="flex period">
+          <div className="period">
             <button
               aria-label="Mois précédent"
               onClick={() => change(shift(period, -1))}
@@ -229,7 +229,7 @@ function Board({
               count={rows.length}
             />
           )}
-          <div className="flex">
+          <div className="session-heading">
             <h2>
               {rows.length} garde{rows.length !== 1 ? "s" : ""} ·{" "}
               {duration(bill.real)}

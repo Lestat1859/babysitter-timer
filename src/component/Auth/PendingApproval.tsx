@@ -11,8 +11,8 @@ const PendingApproval = () => {
   };
 
   return (
-    <Container maxWidth="sm">
-      <Card sx={{ mt: 8, p: 4, textAlign: 'center', borderRadius: 3, boxShadow: 3 }}>
+    <Container maxWidth="sm" sx={{ minHeight: "100dvh", display: "grid", alignItems: "center", py: 3 }}>
+      <Card sx={{ p: { xs: 2, sm: 4 }, textAlign: 'center', borderRadius: 3, boxShadow: 3 }}>
         <Avatar sx={{ m: 'auto', bgcolor: theme.palette.warning.light, mb: 2 }}>
           <HourglassEmptyIcon />
         </Avatar>
