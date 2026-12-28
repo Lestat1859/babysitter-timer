@@ -79,7 +79,7 @@ export function AdminPanel() {
     });
     const [loadError, setLoadError] = useState<string | null>(null);
 
-    // Charger les utilisateurs depuis Firestore
+    // Charger les utilisateurs depuis Realtime Database
     useEffect(() => {
         loadUsers();
     }, []);
@@ -94,9 +94,9 @@ export function AdminPanel() {
                 setLoadError('no-users');
             }
         } catch (error: any) {
-            if (error?.code === 'permission-denied' || error?.message?.includes('permission')) {
+            if (error?.code === 'PERMISSION_DENIED' || error?.message?.includes('permission')) {
                 setLoadError('permission-denied');
-                showSnackbar('Erreur de permissions Firestore', 'error');
+                showSnackbar('Erreur de permissions Realtime Database', 'error');
             } else {
                 setLoadError('unknown');
                 showSnackbar('Erreur lors du chargement des utilisateurs', 'error');
@@ -243,24 +243,7 @@ export function AdminPanel() {
             {/* Alerte d'erreur de permissions */}
             {loadError === 'permission-denied' && (
                 <Alert severity="error" sx={{ mb: 3 }}>
-                    <Typography variant="subtitle1" gutterBottom>
-                        ❌ Erreur de Permissions Firestore
-                    </Typography>
-                    <Typography variant="body2" paragraph>
-                        Impossible de charger les utilisateurs. Cela est probablement dû à l'une des raisons suivantes :
-                    </Typography>
-                    <Typography variant="body2" component="div">
-                        <strong>1. Les règles Firestore ne sont pas déployées</strong>
-                        <Box component="pre" sx={{ bgcolor: 'rgba(0,0,0,0.1)', p: 1, mt: 1, borderRadius: 1, fontSize: '0.75rem' }}>
-                            firebase deploy --only firestore:rules
-                        </Box>
-                    </Typography>
-                    <Typography variant="body2" component="div" sx={{ mt: 2 }}>
-                        <strong>2. Votre compte n'est pas encore migré dans Firestore</strong>
-                        <Box component="pre" sx={{ bgcolor: 'rgba(0,0,0,0.1)', p: 1, mt: 1, borderRadius: 1, fontSize: '0.75rem' }}>
-                            {`// Dans la console (F12), exécutez :\nwindow.firebaseMigration.migrateCurrentUser("admin")`}
-                        </Box>
-                    </Typography>
+                    Accès refusé. Vérifiez que votre compte administrateur est actif.
                     <Button
                         variant="outlined"
                         color="error"
@@ -275,15 +258,7 @@ export function AdminPanel() {
             {/* Alerte si aucun utilisateur */}
             {loadError === 'no-users' && (
                 <Alert severity="warning" sx={{ mb: 3 }}>
-                    <Typography variant="subtitle1" gutterBottom>
-                        ⚠️ Aucun Utilisateur Trouvé
-                    </Typography>
-                    <Typography variant="body2">
-                        La collection Firestore est vide. Commencez par migrer votre compte :
-                    </Typography>
-                    <Box component="pre" sx={{ bgcolor: 'rgba(0,0,0,0.1)', p: 1, mt: 1, borderRadius: 1, fontSize: '0.75rem' }}>
-                        {`// Dans la console (F12), exécutez :\nwindow.firebaseMigration.migrateCurrentUser("admin")`}
-                    </Box>
+                    Aucun profil trouvé dans Realtime Database.
                 </Alert>
             )}
 

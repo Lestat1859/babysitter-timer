@@ -1,36 +1,76 @@
 {
   "rules": {
-    ".read": "auth != null",
-    ".write": "auth != null",
+    ".read": false,
+    ".write": false,
     "Iloukia": {
-      ".read": "auth != null && (auth.token.email == 'valavaneiloukia@gmail.com' || auth.token.isAdmin == true)",
-      ".write": "auth != null && (auth.token.email == 'valavaneiloukia@gmail.com' || auth.token.isAdmin == true)"
+      ".read": "auth != null && root.child('access').child(auth.uid).child('isActive').val() == true && root.child('access').child(auth.uid).child('role').val() == 'admin'"
     },
     "PriceTimeInterval": {
-      ".read": "auth != null",
-      ".write": "auth != null && auth.token.isAdmin == true"
-    },
-    "admin": {
-      ".read": "auth != null && auth.token.isAdmin == true",
-      ".write": "auth != null && auth.token.isAdmin == true"
+      ".read": "auth != null && root.child('access').child(auth.uid).child('isActive').val() == true && (root.child('access').child(auth.uid).child('role').val() == 'admin' || root.child('access').child(auth.uid).child('role').val() == 'user')",
+      ".write": "auth != null && root.child('access').child(auth.uid).child('isActive').val() == true && root.child('access').child(auth.uid).child('role').val() == 'admin'",
+      "$id": {
+        ".validate": "newData.hasChildren(['begin','price']) && newData.child('begin').isString() && newData.child('price').isNumber() && newData.child('price').val() > 0"
+      }
     },
     "sessions": {
-      ".read": "auth != null",
       ".indexOn": [
         "userId"
       ],
-      "$sessionId": {
-        ".read": "auth != null",
-        ".write": "auth != null && (data.child('userId').val() == auth.uid || !data.exists() || auth.token.isAdmin == true)",
-        ".validate": "newData.hasChildren(['arrivalDate', 'departureDate', 'duration', 'userId', 'userEmail'])"
+      ".read": "auth != null && root.child('access').child(auth.uid).child('isActive').val() == true && root.child('access').child(auth.uid).child('role').val() == 'admin' || (auth != null && root.child('access').child(auth.uid).child('isActive').val() == true && (root.child('access').child(auth.uid).child('role').val() == 'admin' || root.child('access').child(auth.uid).child('role').val() == 'user') && query.orderByChild == 'userId' && query.equalTo == auth.uid)",
+      "$id": {
+        ".read": "auth != null && root.child('access').child(auth.uid).child('isActive').val() == true && root.child('access').child(auth.uid).child('role').val() == 'admin' || (auth != null && root.child('access').child(auth.uid).child('isActive').val() == true && (root.child('access').child(auth.uid).child('role').val() == 'admin' || root.child('access').child(auth.uid).child('role').val() == 'user') && data.child('userId').val() == auth.uid)",
+        ".write": "auth != null && root.child('access').child(auth.uid).child('isActive').val() == true && root.child('access').child(auth.uid).child('role').val() == 'admin' || (auth != null && root.child('access').child(auth.uid).child('isActive').val() == true && (root.child('access').child(auth.uid).child('role').val() == 'admin' || root.child('access').child(auth.uid).child('role').val() == 'user') && (!data.exists() || data.child('userId').val() == auth.uid) && (!newData.exists() || (newData.child('userId').val() == auth.uid && newData.child('userEmail').val() == auth.token.email)))",
+        ".validate": "newData.hasChildren(['userId','userEmail','arrivalDate','departureDate','duration']) && newData.child('departureDate').val() > newData.child('arrivalDate').val()",
+        "userId": {
+          ".validate": "newData.isString() && (!data.exists() || newData.val() == data.val())"
+        },
+        "userEmail": {
+          ".validate": "newData.isString()"
+        },
+        "arrivalDate": {
+          ".validate": "newData.isNumber()"
+        },
+        "departureDate": {
+          ".validate": "newData.isNumber()"
+        },
+        "duration": {
+          ".validate": "newData.hasChildren()",
+          "$unit": {
+            ".validate": "newData.isNumber() && newData.val() >= 0"
+          }
+        },
+        "$other": {
+          ".validate": false
+        }
       }
     },
-    "users": {
-      ".read": "auth != null && auth.token.isAdmin == true",
-      ".write": "auth != null && auth.token.isAdmin == true",
+    "access": {
+      ".read": "auth != null && root.child('access').child(auth.uid).child('isActive').val() == true && root.child('access').child(auth.uid).child('role').val() == 'admin'",
       "$uid": {
-        ".read": "auth != null && (auth.uid == $uid || auth.token.isAdmin == true)",
-        ".write": "auth != null && (auth.uid == $uid || auth.token.isAdmin == true)"
+        ".read": "auth != null && auth.uid == $uid",
+        ".write": "(auth != null && root.child('access').child(auth.uid).child('isActive').val() == true && root.child('access').child(auth.uid).child('role').val() == 'admin' && auth.uid != $uid) || (auth != null && auth.uid == $uid && !data.exists() && newData.child('email').val() == auth.token.email && newData.child('createdBy').val() == auth.uid && newData.child('role').val() == 'user' && newData.child('isActive').val() == false)",
+        ".validate": "newData.hasChildren(['email','role','isActive','createdAt','updatedAt'])",
+        "email": {
+          ".validate": "newData.isString()"
+        },
+        "role": {
+          ".validate": "newData.val() == 'admin' || newData.val() == 'user'"
+        },
+        "isActive": {
+          ".validate": "newData.isBoolean()"
+        },
+        "createdBy": {
+          ".validate": "newData.isString()"
+        },
+        "createdAt": {
+          ".validate": "newData.isNumber()"
+        },
+        "updatedAt": {
+          ".validate": "newData.isNumber()"
+        },
+        "$other": {
+          ".validate": false
+        }
       }
     }
   }

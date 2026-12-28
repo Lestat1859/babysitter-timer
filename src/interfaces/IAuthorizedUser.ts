@@ -2,7 +2,7 @@ import { UserRole } from './IUserRole';
 
 /**
  * Interface pour un utilisateur autorisé dans le système
- * Stocké dans la collection Firestore 'authorizedUsers'
+ * Stocké dans Realtime Database sous /access
  */
 export interface IAuthorizedUser {
   /** UID Firebase (utilisé comme ID du document) */

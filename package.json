@@ -21,7 +21,8 @@
     "start": "vite --port 3000",
     "build": "tsc --noEmit && vite build",
     "test": "vitest run",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test:rules": "firebase emulators:exec --only database,firestore --project demo-timer \"node scripts/check-rules.mjs\""
   },
   "browserslist": {
     "production": [

@@ -1,3 +1,4 @@
+import { calculateDurationBetweenTwoDates } from "../utils/dates";
 import { IBabySitting } from "../interfaces/IBabySitting";
 import { IAuth } from "../interfaces/IAuth";
 import { firebaseDatabase } from "../utils/firebase";
@@ -125,7 +126,7 @@ async function fetchBabySittingsFromFireBase(userAuth: IAuth): Promise<IBabySitt
                 id: key,
                 arrivalDate: new Date(session.arrivalDate),
                 departureDate: new Date(session.departureDate),
-                duration: session.duration,
+                duration: calculateDurationBetweenTwoDates(new Date(session.arrivalDate), new Date(session.departureDate)),
                 userId: session.userId,
                 userEmail: session.userEmail || 'Iloukia' // Fallback pour anciennes données
             });

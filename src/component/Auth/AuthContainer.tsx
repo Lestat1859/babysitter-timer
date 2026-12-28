@@ -121,7 +121,7 @@ function AuthContainer() {
                 // Pour un nouveau compte, pas de custom claims par défaut (role: 'user')
                 console.log(`Nouveau compte créé: ${user.email}, Rôle: user (par défaut)`);
 
-                // Créer le document utilisateur dans Firestore (inactif par défaut)
+                // Créer le document utilisateur dans Realtime Database (inactif par défaut)
                 try {
                     await createAuthorizedUser({
                         uid: user.uid,
@@ -131,8 +131,8 @@ function AuthContainer() {
                         createdBy: user.uid
                     });
                     toast.success(`Compte créé avec succès! Votre compte est en attente de validation par un administrateur.`);
-                } catch (firestoreError) {
-                    console.error("Erreur lors de la création du profil utilisateur:", firestoreError);
+                } catch (profileError) {
+                    console.error("Erreur lors de la création du profil utilisateur:", profileError);
                     toast.warning("Compte créé, mais erreur lors de la création du profil. Contactez un administrateur.");
                 }
             }
