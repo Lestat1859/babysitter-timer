@@ -276,8 +276,23 @@
   color: var(--ink);
   font-size: 14px;
 }
+.daily .session:hover:has(> b) {
+  background: transparent;
+}
 .daily .session b {
   white-space: nowrap;
+  border-radius: 6px;
+}
+.daily .session:focus-visible b,
+.daily .session:hover b {
+  color: var(--green);
+  background: var(--soft);
+  box-shadow: 0 0 0 5px var(--soft);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .daily .session b {
+    transition: background-color 150ms, color 150ms, box-shadow 150ms;
+  }
 }
 .daily main {
   padding-block: 24px 32px;
