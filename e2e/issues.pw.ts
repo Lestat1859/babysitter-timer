@@ -146,3 +146,26 @@ for (const [scenario, status] of [
     },
   );
 }
+
+test("tarifs historiques et ISO sur l’accueil et dans l’administration", async ({page}) => {
+  await page.goto("/?profil=admin&scenario=legacyRates");
+  await expect(page.locator("body")).toContainText("7 h facturées à 11 €/h = 77 €");
+  await expect(page.locator("body")).toContainText("4 h facturées à 15 €/h = 60 €");
+  await page.goto("/admin?profil=admin&scenario=legacyRates");
+  await page.getByRole("button", {name: "Tarifs"}).click();
+  await expect(page.locator("body")).toContainText("31/12/2026");
+  await expect(page.locator("body")).toContainText("19/12/2026");
+});
+
+test("total du mois initial et anciennes gardes sur plusieurs jours", async ({page}) => {
+  await page.goto("/?profil=admin&scenario=monthly");
+  const body = page.locator("body");
+  await expect(body).toContainText("10 h 30");
+  await expect(body).toContainText("3 h 30");
+  await expect(body).toContainText("132 €");
+  await expect(body).toContainText("Dates à vérifier");
+  await page.locator("#month-button-10").click();
+  await expect(body).toContainText("2 h 00");
+  await expect(body).toContainText("24 €");
+  await expect(body).not.toContainText("Dates à vérifier");
+});

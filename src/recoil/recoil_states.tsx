@@ -1,3 +1,4 @@
+import {sessionMilliseconds} from "../utils/dates";
 import { atom, selector } from "recoil";
 import {IBabySitting} from "../interfaces/IBabySitting";
 import {IBabysittingFilter} from "../interfaces/IBabysittingFilter";
@@ -90,7 +91,7 @@ const babysittingStatsState = selector({
             if (!sessionsGroupedByUserAndPrice[key]) {
                 sessionsGroupedByUserAndPrice[key] = { minutes: 0, price, person: session.userEmail || session.userId || "Sans nom" };
             }
-            const elapsed = session.departureDate.getTime() - session.arrivalDate.getTime();
+            const elapsed = sessionMilliseconds(session.arrivalDate, session.departureDate, session.duration);
             // La facturation historique ignore les secondes de chaque garde.
             sessionsGroupedByUserAndPrice[key].minutes += Math.floor(elapsed / 60_000);
             totalMilliseconds += elapsed;

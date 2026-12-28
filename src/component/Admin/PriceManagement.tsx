@@ -3,6 +3,8 @@ import { format, parseISO, isValid } from "date-fns";
 import React, { useState, useEffect } from 'react';
 import {
     Box,
+    Alert,
+    LinearProgress,
     Typography,
     Button,
     TextField,
@@ -39,18 +41,17 @@ import {
 
     AccessTime as TimeIcon
 } from '@mui/icons-material';
-import { useRecoilState } from 'recoil';
-import { priceTimeIntervalState } from '../../recoil/recoil_states';
+import { usePriceIntervals } from '../../hooks/usePriceIntervals';
 import { IPriceTimeInterval } from '../../interfaces/IPriceTimeInterval';
 import { IAuthorizedUser } from '../../interfaces/IAuthorizedUser';
 import { getAllAuthorizedUsers } from '../../services/AuthorizedUsersService';
 import { firebaseDatabase } from '../../utils/firebase';
-import { ref, set, push, remove, get, onValue, child, update } from 'firebase/database';
+import { ref, set, push, remove, update } from 'firebase/database';
 import FloatingActionButton from '../common/FloatingActionButton';
 import { StandardModal, ModalSection } from '../common/StandardModal';
 
 export function PriceManagement() {
-    const [priceIntervals, setPriceIntervals] = useRecoilState(priceTimeIntervalState);
+    const { priceIntervals, loading, error } = usePriceIntervals();
     const [users, setUsers] = useState<IAuthorizedUser[]>([]);
     const [openAddDialog, setOpenAddDialog] = useState(false);
     const [isLoading, setIsLoading] = useState(false);
@@ -72,34 +73,7 @@ export function PriceManagement() {
 
     useEffect(() => {
         loadUsers();
-        
-        // Charger les prix depuis Firebase en temps réel
-        const dbRef = ref(firebaseDatabase);
-        const path = "PriceTimeInterval/";
-        const unsubscribe = onValue(child(dbRef, path), (snapshot) => {
-            if (snapshot.exists()) {
-                const fetched: IPriceTimeInterval[] = [];
-                snapshot.forEach((childSnapshot) => {
-                    const val = childSnapshot.val();
-                    const interval: IPriceTimeInterval = {
-                        id: childSnapshot.key || undefined,
-                        begin: parseISO(val.begin.slice(0, 10)),
-                        price: val.price,
-                        userId: val.userId
-                    };
-                    if (val.end) {
-                        interval.end = parseISO(val.end.slice(0, 10));
-                    }
-                    fetched.push(interval);
-                });
-                setPriceIntervals(fetched);
-            } else {
-                setPriceIntervals([]);
-            }
-        });
-
-        return () => unsubscribe();
-    }, [setPriceIntervals]);
+    }, []);
 
     // Reset end date when switching to permanent
     useEffect(() => {
@@ -283,6 +257,8 @@ export function PriceManagement() {
                 </Typography>
             </Box>
 
+            {loading && <LinearProgress />}
+            {error && <Alert severity="warning">{error}</Alert>}
             {/* Filters */}
             <Box sx={{ mb: 3, display: 'flex', flexDirection: { xs: 'column', sm: 'row' }, gap: 2, alignItems: { xs: 'stretch', sm: 'center' } }}>
                 <TextField

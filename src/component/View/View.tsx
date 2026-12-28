@@ -1,5 +1,5 @@
-import { parseISO } from "date-fns";
-import React, { useContext, useEffect, useState } from 'react';
+import { Alert } from "@mui/material";
+import React, { useContext, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   AppBar,
@@ -22,55 +22,19 @@ import SignOutButton from "../Auth/SignOutButton";
 import ThemeToggle from "../common/ThemeToggle";
 import FloatingActionButton from "../common/FloatingActionButton";
 import AuthContext from "../../context/auth-context";
-import { useRecoilState } from "recoil";
-import { priceTimeIntervalState } from "../../recoil/recoil_states";
-import { child, ref, onValue } from "firebase/database";
-import { firebaseDatabase, fireBaseAnalytics } from "../../utils/firebase";
-import { IPriceTimeInterval } from "../../interfaces/IPriceTimeInterval";
+import { fireBaseAnalytics } from "../../utils/firebase";
+import { usePriceIntervals } from "../../hooks/usePriceIntervals";
 import { logEvent } from "firebase/analytics";
 import { useUserRole } from '../../hooks/useUserRole';
 import { AdminButton } from '../Auth/AdminOnly';
 
 function View() {
     const navigate = useNavigate();
-    const [isLoading, setIsLoading] = useState(true);
+    const { loading: isLoading, error: priceError } = usePriceIntervals();
     const currentUser = useContext(AuthContext);
     const { isAdmin } = useUserRole();
-    // This state variable is used indirectly through recoil selectors
-    const [, setPriceTimerIntervals] = useRecoilState(priceTimeIntervalState);
-
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    function fetchPriceTimerintervalFromFirebase() {
-        const dbRef = ref(firebaseDatabase);
-        const path = "PriceTimeInterval/";
-        return onValue(child(dbRef, path), (snapshot) => {
-            if (snapshot.exists()) {
-                const priceTimerintervalFetched: any = [];
-                snapshot.forEach((priceTimerintervalInFirebase) => {
-                    const val = priceTimerintervalInFirebase.val();
-                    const priceTimerinterval: IPriceTimeInterval = {
-                        begin: parseISO(val.begin.slice(0, 10)),
-                        price: val.price,
-                        userId: val.userId
-                    };
-                    
-                    if (val.end) {
-                        priceTimerinterval.end = parseISO(val.end.slice(0, 10));
-                    }
-                    
-                    priceTimerintervalFetched.push(priceTimerinterval);
-                })
-                setPriceTimerIntervals(priceTimerintervalFetched);
-            } else setPriceTimerIntervals([]);
-        });
-    }
-
     useEffect(() => {
-        const unsubscribe = fetchPriceTimerintervalFromFirebase();
-        setIsLoading(false);
         logEvent(fireBaseAnalytics, 'view_home');
-        return unsubscribe;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
     // Render loading indicator or main content
@@ -210,7 +174,8 @@ function View() {
                 }}
             >
                 <BabySittingList />
-                <BabySittingStats />
+                {priceError && isAdmin && <Alert severity="warning">{priceError}</Alert>}
+                <BabySittingStats pricesAvailable={!priceError} />
                 <FloatingActionButton
                     tooltip="Ajouter une présence"
                     to="/babysitting/add"

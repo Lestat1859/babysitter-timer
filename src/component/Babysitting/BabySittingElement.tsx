@@ -1,3 +1,4 @@
+import { hasWholeDays } from "../../utils/dates";
 import { deletionQuestion } from "./sessionSummary";
 import { Duration, format } from "date-fns";
 import React, { useState } from "react";
@@ -172,6 +173,13 @@ function BabySittingElement(props: DurationProps) {
                 })}
               />
             </Box>
+
+            {hasWholeDays(props.duration) && (
+              <Typography variant="body2" color="warning.main">
+                Dates à vérifier · départ le {format(props.departureDate, "dd/MM/yyyy")}.
+                Les jours entiers sont exclus du total et de la facturation.
+              </Typography>
+            )}
 
             {/* User info for admins */}
             {canViewAllUsersSessions() && (

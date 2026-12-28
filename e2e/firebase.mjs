@@ -71,6 +71,20 @@ const data = {
   "access/lea": mode === "denied" ? null : users.lea,
   "access/camille": users.camille,
 };
+if (scenario === "legacyRates") {
+  data["PriceTimeInterval/"] = {
+    legacy: { begin: new Date(2026, 11, 1).getTime(), end: new Date(2026, 11, 31).getTime(), price: 11 },
+    current: { begin: "2026-12-19T00:00:00.000Z", price: 15, userId: "lea" },
+  };
+}
+if (scenario === "monthly") {
+  sessions.november = {
+    ...sessions.s5,
+    arrivalDate: new Date(2026, 10, 5, 18),
+    departureDate: new Date(2026, 10, 5, 20),
+  };
+  sessions.s5.departureDate = new Date(2026, 11, 10, 21, 30);
+}
 if (scenario === "rates") {
   data["PriceTimeInterval/"] = {
     general: { begin: "2026-01-01", price: 12 },
