@@ -1,4 +1,7 @@
-import { ReactNode, useEffect, useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { DeleteButton } from "@/components/DeleteButton";
+import { ReactNode, useState } from "react";
 import { useBlocker, useBeforeUnload } from "react-router-dom";
 export function Editor({
   title,
@@ -6,6 +9,7 @@ export function Editor({
   close,
   save,
   remove,
+  removeMessage,
   action = "Enregistrer",
   after,
 }: {
@@ -13,23 +17,15 @@ export function Editor({
   children: ReactNode;
   close: () => void;
   save: () => Promise<boolean>;
+  removeMessage?: string;
   remove?: () => Promise<boolean>;
   action?: string;
   after: () => void;
 }) {
-  const ref = useRef<HTMLDialogElement>(null);
   const [dirty, mark] = useState(false);
   const [busy, lock] = useState(false);
   const [message, error] = useState("");
-  useEffect(() => {
-    const dialog = ref.current!;
-    const trigger = document.activeElement;
-    dialog.showModal();
-    return () => {
-      dialog.close();
-      if (trigger instanceof HTMLElement) trigger.focus();
-    };
-  }, []);
+  const [trigger] = useState(() => document.activeElement);
   useBlocker(() => busy || (dirty && !confirm("Abandonner la saisie ?")));
   useBeforeUnload((e) => {
     if (dirty) {
@@ -55,38 +51,54 @@ export function Editor({
     }
   }
   return (
-    <dialog
-      ref={ref}
-      aria-label={title}
-      onCancel={(e) => {
-        e.preventDefault();
-        cancel();
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) cancel();
       }}
     >
-      <h2>{title}</h2>
-      <form
-        onChange={() => mark(true)}
-        onSubmit={(e) => {
-          e.preventDefault();
-          void submit(save);
+      <DialogContent
+        className="daily editor"
+        aria-describedby={undefined}
+        showCloseButton={false}
+        onCloseAutoFocus={(e) => {
+          if (trigger instanceof HTMLElement && trigger.isConnected) {
+            e.preventDefault();
+            trigger.focus();
+          }
         }}
       >
-        <fieldset disabled={busy}>
-          {children}
-          {message && <p role="alert">{message}</p>}
-          <button className="primary">
-            {busy ? "Enregistrement…" : action}
-          </button>
-          <button type="button" onClick={cancel}>
-            Annuler
-          </button>
-          {remove && (
-            <button type="button" onClick={() => submit(remove)}>
-              Supprimer {title.includes("tarif") ? "le tarif" : "le profil"}
-            </button>
-          )}
-        </fieldset>
-      </form>
-    </dialog>
+        <DialogTitle>{title}</DialogTitle>
+        <form
+          onChange={() => mark(true)}
+          onSubmit={(e) => {
+            e.preventDefault();
+            void submit(save);
+          }}
+        >
+          <fieldset disabled={busy}>
+            {children}
+            {message && <p role="alert">{message}</p>}
+            <Button className="primary">
+              {busy ? "Enregistrement…" : action}
+            </Button>
+            <Button variant="ghost" type="button" onClick={cancel}>
+              Annuler
+            </Button>
+            {remove && removeMessage && (
+              <DeleteButton
+                label={
+                  title.includes("tarif")
+                    ? "Supprimer le tarif"
+                    : "Supprimer le profil"
+                }
+                message={removeMessage}
+                onDelete={() => submit(remove)}
+              />
+            )}
+          </fieldset>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }

@@ -174,6 +174,8 @@ function snapshot(key, value) {
   };
 }
 export async function get(path) {
+  if (scenario === "loading" && path === "/sessions")
+    await new Promise(resolve => window.addEventListener("sessions-ready", resolve, {once:true}));
   if (typeof path === "object") {
     if (scenario === "lateSession" && path.path === "sessions")
       sessions.late = {

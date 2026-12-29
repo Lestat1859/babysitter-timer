@@ -1,3 +1,4 @@
+import { SessionLoading } from "../../quotidien/Loading";
 import { RecoilRoot } from "recoil";
 import Daily from "../../quotidien/Daily";
 import React, { useEffect, useState } from "react";
@@ -91,7 +92,7 @@ function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   if (!resolved) {
-    return <p role="status">Chargement…</p>;
+    return <SessionLoading />;
   }
 
   if (pendingApproval) {
@@ -123,7 +124,7 @@ const router = createBrowserRouter([
 function AppRouter() {
   return (
     <RecoilRoot>
-      <React.Suspense fallback={<div>Chargement…</div>}>
+      <React.Suspense fallback={<SessionLoading />}>
         <RouterProvider router={router} />
       </React.Suspense>
     </RecoilRoot>

@@ -1,3 +1,5 @@
+import { Copy as CopyIcon } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { duration } from "./calendar";
@@ -10,7 +12,8 @@ function Copy({ text }: { text: string }) {
   const [status, set] = useState("");
   return (
     <>
-      <button
+      <Button
+        variant="ghost"
         className="primary copy"
         disabled={!text || status === "busy"}
         onClick={async () => {
@@ -23,8 +26,8 @@ function Copy({ text }: { text: string }) {
           }
         }}
       >
-        Copier le bilan
-      </button>
+        <CopyIcon aria-hidden /> Copier le bilan
+      </Button>
       <span role="status">{status === "ok" ? "Bilan copié" : ""}</span>
       {status === "manual" && (
         <label>

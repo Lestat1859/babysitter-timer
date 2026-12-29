@@ -1,3 +1,6 @@
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { DeleteButton } from "@/components/DeleteButton";
 import { useBlocker, useBeforeUnload } from "react-router-dom";
 import { useState, useRef } from "react";
 import {
@@ -157,7 +160,7 @@ export function Guard({
       <fieldset disabled={busy}>
         <label>
           Date d’arrivée
-          <input
+          <Input
             required
             type="date"
             value={date}
@@ -168,7 +171,7 @@ export function Guard({
         <div className="pair">
           <label>
             Arrivée
-            <input
+            <Input
               type="time"
               required
               value={start}
@@ -177,7 +180,7 @@ export function Guard({
           </label>
           <label>
             Départ
-            <input
+            <Input
               type="time"
               required
               value={end}
@@ -201,7 +204,7 @@ export function Guard({
         ) : (
           <label>
             Date de départ
-            <input
+            <Input
               type="date"
               required
               value={other}
@@ -209,7 +212,8 @@ export function Guard({
             />
           </label>
         )}
-        <button
+        <Button
+          variant="ghost"
           type="button"
           onClick={() => {
             setOtherDay(endDay);
@@ -220,9 +224,10 @@ export function Guard({
           }}
         >
           {full ? "Horaires simples" : "Choisir la date de départ"}
-        </button>
+        </Button>
         {!entry && previous && (
-          <button
+          <Button
+            variant="ghost"
             type="button"
             className="soft"
             onClick={() => {
@@ -238,48 +243,42 @@ export function Guard({
           >
             Reprendre {time(previous.arrivalDate)} –{" "}
             {time(previous.departureDate)}
-          </button>
+          </Button>
         )}
-        <p aria-live="polite">
-          Durée · <b>{total >= 1 ? duration(total) : "—"}</b>
+        <p className="duration" aria-live="polite">
+          Durée <b>{total >= 1 ? duration(total) : "—"}</b>
         </p>
         {error && (
           <p id="guard-error" role="alert">
             {error}
           </p>
         )}
-        <button className="primary">
+        <Button className="primary">
           {busy
             ? "Enregistrement…"
             : entry
               ? "Enregistrer les modifications"
               : "Enregistrer la garde"}
-        </button>
+        </Button>
         {cancel && (
-          <button type="button" onClick={cancel}>
+          <Button variant="ghost" type="button" onClick={cancel}>
             Annuler
-          </button>
+          </Button>
         )}
         {entry && (
-          <button
-            type="button"
-            onClick={() => {
-              if (
-                confirm(
-                  "Supprimer cette garde de " +
-                    identity +
-                    " · " +
-                    label(day(entry.arrivalDate)) +
-                    " · " +
-                    hoursText(entry) +
-                    " ?",
-                )
-              )
-                void save(true);
-            }}
-          >
-            Supprimer cette garde
-          </button>
+          <DeleteButton
+            label="Supprimer cette garde"
+            message={
+              "Supprimer cette garde de " +
+              identity +
+              " · " +
+              label(day(entry.arrivalDate)) +
+              " · " +
+              hoursText(entry) +
+              " ?"
+            }
+            onDelete={() => save(true)}
+          />
         )}
       </fieldset>
     </form>

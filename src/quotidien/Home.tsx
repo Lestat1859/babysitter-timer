@@ -1,3 +1,6 @@
+import { BoardLoading } from "./Loading";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { PresenceBar } from "./PresenceBar";
 import { Rates } from "./Rates";
 import { Accounts } from "./Accounts";
@@ -41,10 +44,13 @@ export function Home({ user }: { user: IAuth }) {
   if (failed)
     return (
       <p role="alert">
-        Lecture impossible <button onClick={refresh}>Réessayer</button>
+        Lecture impossible{" "}
+        <Button variant="ghost" onClick={refresh}>
+          Réessayer
+        </Button>
       </p>
     );
-  if (!data) return <p role="status">Chargement…</p>;
+  if (!data) return <BoardLoading admin={user.isAdmin} />;
   return <Board user={user} data={data} update={set} refresh={refresh} />;
 }
 function Board({
@@ -187,24 +193,29 @@ function Board({
         {!admin && form}
         <section className="panel">
           <div className="period">
-            <button
+            <Button
+              variant="ghost"
               aria-label="Mois précédent"
               onClick={() => change(shift(period, -1))}
             >
-              ‹
-            </button>
+              <ChevronLeft />
+            </Button>
             <strong>{label(period)}</strong>
-            <button
+            <Button
+              variant="ghost"
               aria-label="Mois suivant"
               onClick={() => change(shift(period, 1))}
             >
-              ›
-            </button>
+              <ChevronRight />
+            </Button>
             {admin && (
               <>
-                <button onClick={() => change(shift(month(), -1))}>
+                <Button
+                  variant="ghost"
+                  onClick={() => change(shift(month(), -1))}
+                >
                   Mois dernier
-                </button>
+                </Button>
                 <label>
                   Personne
                   <select
@@ -252,13 +263,15 @@ function Board({
               <span>
                 {label(day(s.arrivalDate))}
                 <small>{hoursText(s)}</small>
-                {admin
-                  ? bill.issues.get(s.id)
-                  : elapsed(s).invalid
-                    ? "Dates à vérifier"
-                    : ""}
+                {(admin ? bill.issues.has(s.id) : elapsed(s).invalid) && (
+                  <strong className="block text-sm text-destructive">
+                    {admin ? bill.issues.get(s.id) : "Dates à vérifier"}
+                  </strong>
+                )}
               </span>
-              <b>{duration(elapsed(s).value)} ›</b>
+              <b>
+                {duration(elapsed(s).value)} <ChevronRight />
+              </b>
               {!elapsed(s).invalid && (
                 <PresenceBar
                   start={s.arrivalDate}

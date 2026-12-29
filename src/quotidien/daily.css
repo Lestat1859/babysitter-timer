@@ -1,28 +1,17 @@
 .daily {
-  --bg: #f6f7f4;
-  --surface: white;
-  --ink: #182d2a;
-  --green: #12644f;
-  --soft: #e1f3eb;
-  --line: #83978e;
-  --error: #a12228;
-  min-height: 100vh;
+  --bg: var(--background);
+  --surface: var(--card);
+  --ink: var(--foreground);
+  --line: var(--input);
+  --soft: var(--accent);
+  --green: var(--ring);
+  --error: var(--destructive);
+  min-height: 100dvh;
   background: var(--bg);
   color: var(--ink);
-  font: 16px/1.5 system-ui;
   font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
 }
-.daily.dark {
-  color-scheme: dark;
-  --bg: #101b18;
-  --surface: #192a25;
-  --ink: #edf6f1;
-  --green: #9beaca;
-  --soft: #29473e;
-  --error: #ffb6ab;
-}
-.daily :is(header, .panel, dialog) {
+.daily :is(header, .panel) {
   background: var(--surface);
   color: inherit;
 }
@@ -57,7 +46,7 @@
   min-width: 44px;
   max-width: 100%;
   font: inherit;
-  border-radius: 10px;
+  border-radius: 12px;
   color: inherit;
   padding: 8px;
   background: transparent;
@@ -78,18 +67,9 @@
   outline: 3px solid var(--green);
   outline-offset: 2px;
 }
-.daily .account {
-  position: absolute;
-  top: 100%;
-  right: 0;
-  z-index: 5;
-  box-shadow: 0 6px 26px #0003;
-  max-width: 100%;
-}
-.daily .panel,
-.daily dialog {
+.daily .panel {
   padding: 24px;
-  border-radius: 18px;
+  border-radius: 16px;
   margin-block: 16px;
 }
 .daily h1 {
@@ -118,8 +98,7 @@
   .daily .bar a {
     padding: 0 2px;
   }
-  .daily .panel,
-  .daily dialog {
+  .daily .panel {
     padding: 16px;
   }
 }
@@ -157,7 +136,7 @@
   accent-color: #12644f;
 }
 .daily .primary {
-  background: #12644f;
+  background: var(--primary);
   color: white;
   font-weight: 700;
 }
@@ -182,7 +161,7 @@
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--border);
   border-radius: 0;
   text-decoration: none;
   padding: 16px 0;
@@ -235,34 +214,12 @@
   text-align: center;
   padding: 16px;
 }
-.daily .row {
-  display: flex;
-  width: 100%;
-  justify-content: start;
-  text-align: left;
-  border: 0;
-  border-bottom: 1px solid var(--line);
-  border-radius: 0;
-  padding: 16px 0;
-}
-.daily dialog {
-  margin: auto;
-  width: min(460px, 94%);
-  border: none;
-  max-height: 90dvh;
-  overflow: auto;
-}
-.daily dialog::backdrop {
-  background: #071d18aa;
-}
 @media (max-width: 850px) {
   .daily .counts {
     grid-template-columns: 1fr 1fr;
   }
 }
-.daily .row:last-child {
-  border-bottom: none;
-}
+
 .daily .bar a {
   text-decoration: none;
   font-weight: 650;
@@ -291,7 +248,10 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   .daily .session b {
-    transition: background-color 150ms, color 150ms, box-shadow 150ms;
+    transition:
+      background-color 150ms,
+      color 150ms,
+      box-shadow 150ms;
   }
 }
 .daily main {
@@ -364,8 +324,7 @@
   }
 }
 @media (max-width: 360px) {
-  .daily .period strong,
-  .daily .pair input {
+  .daily .period strong {
     font-size: 14px;
   }
   .daily .pair input {
@@ -421,6 +380,159 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   .daily .presence-fill {
-    transition: width 400ms ease;
+    transition: width 200ms ease;
+  }
+}
+.daily header {
+  border-bottom: 1px solid var(--border);
+}
+.daily .bar > a {
+  letter-spacing: -0.04em;
+  gap: 6px;
+}
+.daily .bar > a svg {
+  width: 24px;
+}
+.daily .panel {
+  border: 1px solid var(--border);
+  box-shadow: 0 3px 12px #112c2105;
+}
+.daily :is(h1, h2, .totals b) {
+  letter-spacing: -0.035em;
+  line-height: 1.25;
+}
+.daily h1 {
+  font-size: clamp(28px, 4vw, 36px);
+}
+.daily fieldset {
+  margin: 0;
+  gap: 12px;
+}
+.daily :is(button, input) {
+  height: auto;
+}
+.daily button {
+  white-space: normal;
+}
+.daily input:not([type="checkbox"]) {
+  min-width: 0;
+}
+.daily .duration {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: var(--green);
+  background: var(--soft);
+  border-radius: 12px;
+  padding: 12px 16px;
+}
+.daily .duration b {
+  font-size: 20px;
+}
+.daily .delete {
+  color: var(--error);
+  border-color: transparent;
+}
+.daily .totals b {
+  margin-top: 4px;
+}
+.daily .totals div:last-child {
+  color: #bcf9dd;
+}
+.daily .panel p:not(:empty) {
+  margin-block: 8px;
+}
+.daily.editor {
+  min-height: 0;
+  max-height: 90dvh;
+  overflow: auto;
+  background: var(--surface);
+  overscroll-behavior: contain;
+}
+.daily.editor h2 {
+  margin: 0;
+}
+@media (max-width: 639px) {
+  .daily.editor {
+    top: auto;
+    bottom: 0;
+    translate: -50% 0;
+    max-width: 100%;
+    border-radius: 20px 20px 0 0;
+    padding: 20px 16px max(20px, env(safe-area-inset-bottom));
+  }
+}
+@media (min-width: 851px) {
+  .daily .columns {
+    gap: 24px;
+  }
+}
+.daily .management :is(th, td) {
+  white-space: normal;
+  text-align: left;
+}
+.daily .management th {
+  color: var(--muted-foreground);
+}
+.daily .management .record {
+  border: none;
+  padding-inline: 0;
+  text-align: left;
+  font-weight: 650;
+  color: var(--green);
+}
+.daily .management tr:has(.record:enabled):hover {
+  background: var(--soft);
+}
+.daily .management tr:has(.record:disabled) {
+  cursor: default;
+}
+.daily .management .record:disabled {
+  opacity: 1;
+  color: var(--muted-foreground);
+}
+.daily .counts a {
+  flex-direction: column;
+  font-size: 14px;
+}
+.daily .counts b {
+  font-size: 28px;
+  line-height: 1.2;
+}
+.daily .session b {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.daily .session b svg {
+  width: 16px;
+}
+.daily .session span:has(> small) {
+  font-weight: 600;
+}
+@media (max-width: 760px) {
+  .daily .management,
+  .daily .management tbody {
+    display: block;
+  }
+  .daily .management thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+  }
+  .daily .management tbody tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 12px;
+    padding: 8px 0 16px;
+  }
+  .daily .management td {
+    padding: 0;
+  }
+  .daily .management td:first-child {
+    width: 100%;
   }
 }

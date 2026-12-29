@@ -1,3 +1,6 @@
+import { ManagementTable } from "@/components/ManagementTable";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
@@ -77,23 +80,28 @@ export function Rates({ data, refresh }: { data: Data; refresh: () => void }) {
           />
           En cours uniquement
         </label>
-        <button className="primary" onClick={() => edit("new")}>
+        <Button className="primary" onClick={() => edit("new")}>
           Nouveau tarif
-        </button>
+        </Button>
       </div>
       <section className="panel">
         {!visible.length && "Aucun tarif"}
-        {visible.map((r) => (
-          <button className="row" key={r.id} onClick={() => edit(r)}>
-            {description(r)} ·{" "}
-            {covers(r, today)
+        <ManagementTable
+          headers={["Périmètre", "Période", "Prix", "Statut"]}
+          rows={visible.map((r) => ({
+            id: r.id,
+            name: r.userId
+              ? identities.get(r.userId) || r.userId
+              : "Tarif par défaut",
+            details: [period(r), euro(Math.round(r.price * 100)) + "/h"],
+            status: covers(r, today)
               ? "En cours"
               : r.begin > today
                 ? "À venir"
-                : "Terminé"}{" "}
-            ›
-          </button>
-        ))}
+                : "Terminé",
+            edit: () => edit(r),
+          }))}
+        />{" "}
       </section>
       {editing && (
         <RateEditor
@@ -170,17 +178,16 @@ function RateEditor({
         await writeRate(r, next);
         return true;
       }}
+      removeMessage={
+        r
+          ? "Supprimer " +
+            description(r) +
+            " ? Les bilans existants seront recalculés."
+          : ""
+      }
       remove={
         r
           ? async () => {
-              if (
-                !confirm(
-                  "Supprimer " +
-                    description(r) +
-                    " ? Les bilans existants seront recalculés.",
-                )
-              )
-                return false;
               await writeRate(r);
               return true;
             }
@@ -196,7 +203,7 @@ function RateEditor({
       </label>
       <label>
         Prix en €/h
-        <input
+        <Input
           required
           inputMode="decimal"
           value={price}
@@ -205,7 +212,7 @@ function RateEditor({
       </label>
       <label>
         Début
-        <input
+        <Input
           required
           type="date"
           value={begin}
@@ -214,7 +221,7 @@ function RateEditor({
       </label>
       <label>
         Fin incluse (facultative)
-        <input
+        <Input
           type="date"
           value={end}
           onChange={(e) => setEnd(e.target.value)}

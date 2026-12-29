@@ -221,10 +221,15 @@ test("association après connexion et UID unique", async ({ page: p }) => {
   await expect(dialog.getByRole("alert")).toContainText("correspond");
   await dialog.getByLabel("E-mail").fill("sam@example.com");
   await dialog.getByText("Enregistrer").click();
-  await expect(p.getByText(/sam@example.com/)).toContainText("Utilisateur");
+  await expect(
+    p.getByRole("row").filter({ hasText: /sam@example.com/ }),
+  ).toContainText("Utilisateur");
   await p.getByText(/sam@example.com/).click();
-  p.once("dialog", (d) => d.accept());
   await p.getByText("Supprimer le profil").click();
+  await p
+    .getByRole("alertdialog")
+    .getByRole("button", { name: "Confirmer la suppression" })
+    .click();
   await expect(p.getByText(/sam@example.com/)).toHaveCount(0);
 });
 test("R07 R09 homonymes et arrivée sans période", async ({ page: p }) => {
@@ -251,9 +256,93 @@ test("refuser le retrait si une garde vient d’être ajoutée", async ({
 }) => {
   await page.goto("/admin/utilisateurs?profil=admin&scenario=lateSession");
   await page.getByText(/sam@example.com/).click();
-  page.once("dialog", (d) => d.accept());
   await page.getByText("Supprimer le profil").click();
+  await page
+    .getByRole("alertdialog")
+    .getByRole("button", { name: "Confirmer la suppression" })
+    .click();
   await expect(page.getByRole("alert")).toContainText("Historique associé");
-  await page.getByText("Annuler").click();
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Annuler" })
+    .click();
   await expect(page.getByText(/sam@example.com/)).toBeVisible();
+});
+
+test("les erreurs de connexion décrivent les champs concernés", async ({
+  page,
+}) => {
+  await page.goto("/login");
+  await page.getByRole("button", { name: "Se connecter" }).click();
+  await expect(page.getByLabel("E-mail")).toHaveAccessibleDescription(
+    "L'email est requis",
+  );
+  await expect(page.getByLabel("Mot de passe")).toHaveAccessibleDescription(
+    "Le mot de passe est requis",
+  );
+});
+test("une fermeture accidentelle conserve la saisie et le focus revient au déclencheur", async ({
+  page,
+}) => {
+  await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
+  await page.goto("/admin/tarifs?profil=admin");
+  const trigger = page.getByRole("button", { name: "Nouveau tarif" });
+  await trigger.click();
+  const dialog = page.getByRole("dialog");
+  const price = dialog.getByLabel("Prix");
+  await price.fill("14,25");
+  page.once("dialog", async (d) => {
+    expect(d.message()).toContain("Abandonner");
+    await d.dismiss();
+  });
+  await page.keyboard.press("Escape");
+  await expect(price).toHaveValue("14,25");
+  await page.addScriptTag({ path: "node_modules/axe-core/axe.min.js" });
+  const violations = await page.evaluate(async () =>
+    (
+      await (window as any).axe.run('[role="dialog"]', {
+        runOnly: ["color-contrast", "label", "button-name", "aria-dialog-name"],
+      })
+    ).violations.map((v: any) => v.id),
+  );
+  expect(violations).toEqual([]);
+  page.once("dialog", (d) => d.accept());
+  await dialog.getByRole("button", { name: "Annuler" }).click();
+  await expect(trigger).toBeFocused();
+});
+
+test("les skeletons suivent la page et disparaissent à la réception des données", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  for (const [path, profile, layout] of [
+    ["/", "user", ".columns"],
+    ["/", "admin", ".period"],
+    ["/admin/utilisateurs", "admin", ".filters"],
+    ["/admin/tarifs", "admin", ".filters"],
+    ["/admin/statistiques", "admin", ".counts"],
+    ["/babysitting/add", "user", ".pair"],
+  ]) {
+    await page.goto(path + "?profil=" + profile + "&scenario=loading");
+    const status = page
+      .getByRole("status")
+      .filter({ hasText: "Chargement des données" });
+    const first = status.locator(layout + ' [data-slot="skeleton"]').first();
+    await expect(first).toBeVisible();
+    await expect(first).toHaveCSS("animation-name", "none");
+    await expect(status.locator("button,input,select")).toHaveCount(0);
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+    await page.evaluate(() =>
+      window.dispatchEvent(new Event("sessions-ready")),
+    );
+    await expect(page.locator('[data-slot="skeleton"]')).toHaveCount(0);
+    await expect(
+      page.locator("main").getByRole("heading").first(),
+    ).toBeVisible();
+  }
 });

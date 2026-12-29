@@ -21,13 +21,20 @@ test("Parcours", async ({ page }, info) => {
         Array.from(document.querySelectorAll(selector), (el) =>
           el.getBoundingClientRect(),
         );
-      const centered = boxes(".bar, main, main > form.panel, dialog[open], .MuiCard-root")
-        .every((box) => Math.abs(box.left + box.right - width) <= 2);
+      const centered = boxes(
+        ".bar, main, main > form.panel, [role=dialog], [data-slot=card]",
+      ).every((box) => Math.abs(box.left + box.right - width) <= 2);
       const [calendar] = boxes(".columns .period");
       const [month] = boxes(".columns .period strong");
-      if (calendar && Math.abs(calendar.left + calendar.right - month.left - month.right) > 2)
+      if (
+        calendar &&
+        Math.abs(calendar.left + calendar.right - month.left - month.right) > 2
+      )
         throw new Error("Mois décentré dans la liste des gardes");
-      return { centered, overflow: document.documentElement.scrollWidth - width };
+      return {
+        centered,
+        overflow: document.documentElement.scrollWidth - width,
+      };
     });
     expect.soft(layout, name).toEqual({ centered: true, overflow: 0 });
     await page.screenshot({
@@ -101,8 +108,12 @@ test("Alignement du calendrier, de la navigation et des filtres", async ({
       const right = rect(".period button:nth-child(3)");
       const month = rect(".period strong");
       return {
-        centered: Math.abs(left.right + right.left - month.left - month.right) < 2,
-        aligned: left.top === right.top && left.top === month.top && left.bottom === month.bottom,
+        centered:
+          Math.abs(left.right + right.left - month.left - month.right) < 2,
+        aligned:
+          left.top === right.top &&
+          left.top === month.top &&
+          left.bottom === month.bottom,
         menu: rect("nav a:first-child").top === rect("nav a:last-child").top,
       };
     });

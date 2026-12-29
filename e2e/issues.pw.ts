@@ -39,12 +39,12 @@ test("R14 R15 garde tierce, ancienne garde et annulation", async ({
   await p.getByText("Enregistrer les modifications").click();
   await expect(p.locator(".session")).toContainText("juin 2025");
   await p.locator(".session").click();
-  const confirm = p.waitForEvent("dialog").then(async (d) => {
-    expect(d.message()).toMatch(/lea@example.com.*5 juin.*22:00.*02:00/);
-    await d.dismiss();
-  });
   await p.getByText("Supprimer cette garde").click();
-  await confirm;
+  const confirmation = p.getByRole("alertdialog");
+  await expect(confirmation).toContainText(
+    /lea@example.com.*5 juin.*22:00.*02:00/,
+  );
+  await confirmation.getByRole("button", { name: "Annuler" }).click();
   await expect(p.getByText("Modifier la garde")).toBeVisible();
 });
 for (const [scenario, values] of [
@@ -84,6 +84,8 @@ for (const [scenario, status] of [
       await d.accept();
     });
     await p.getByText("Accorder l’accès").click();
-    await expect(p.getByText(/zoe@example/)).toContainText(status);
+    await expect(
+      p.getByRole("row").filter({ hasText: /zoe@example/ }),
+    ).toContainText(status);
   });
 }

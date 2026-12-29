@@ -1,3 +1,6 @@
+import { ManagementTable } from "@/components/ManagementTable";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import type { IAuthorizedUser as Profile } from "../interfaces/IAuthorizedUser";
@@ -59,7 +62,7 @@ export function Accounts({
                 key={name}
                 to={"/admin/utilisateurs?filter=" + encodeURIComponent(name)}
               >
-                {name} {data.users.filter(test).length}
+                {name} <b>{data.users.filter(test).length}</b>
               </Link>
             ))}
           </div>
@@ -69,7 +72,7 @@ export function Accounts({
         <div className="filters">
           <label>
             Recherche
-            <input
+            <Input
               value={search}
               onChange={(e) =>
                 change({ filter, q: e.target.value }, { replace: true })
@@ -90,28 +93,33 @@ export function Accounts({
               ))}
             </select>
           </label>
-          <button onClick={() => change({})}>Réinitialiser</button>
-          <button className="primary" onClick={() => edit("new")}>
+          <Button variant="ghost" onClick={() => change({})}>
+            Réinitialiser
+          </Button>
+          <Button className="primary" onClick={() => edit("new")}>
             Ajouter un compte
-          </button>
+          </Button>
         </div>
       )}
 
       <section className="panel">
         {!users.length &&
           (stats ? "Aucune demande en attente" : "Aucun résultat")}
-        {users.map((u) => (
-          <button
-            className="row"
-            disabled={u.uid === me}
-            key={u.uid}
-            onClick={() => edit(u)}
-          >
-            <b>{u.email[0]?.toUpperCase()}</b> {u.name} {u.email} ·{" "}
-            {roleName(u.role)} ·{" "}
-            {u.isActive ? "Actif" : u.pending ? "En attente" : "Désactivé"} ›
-          </button>
-        ))}
+        <ManagementTable
+          headers={["Compte", "Rôle", "Statut"]}
+          rows={users.map((u) => ({
+            id: u.uid,
+            name: [u.name, u.email].filter(Boolean).join(" · "),
+            details: [roleName(u.role)],
+            status: u.isActive
+              ? "Actif"
+              : u.pending
+                ? "En attente"
+                : "Désactivé",
+            disabled: u.uid === me,
+            edit: () => edit(u),
+          }))}
+        />{" "}
       </section>
       {stats && <Link to="/">Retour au bilan</Link>}
       {editing && (
@@ -194,15 +202,12 @@ function ProfileEditor({
         }
         return true;
       }}
+      removeMessage={
+        "Supprimer uniquement le profil d’accès de " + email + " ?"
+      }
       remove={
         removable
           ? async () => {
-              if (
-                !confirm(
-                  "Supprimer uniquement le profil d’accès de " + email + " ?",
-                )
-              )
-                return false;
               await deleteAuthorizedUser(uid);
               return true;
             }
@@ -217,7 +222,7 @@ function ProfileEditor({
       )}
       <label>
         UID Firebase existant
-        <input
+        <Input
           required
           readOnly={!!p}
           value={uid}
@@ -226,7 +231,7 @@ function ProfileEditor({
       </label>
       <label>
         E-mail
-        <input
+        <Input
           type="email"
           required
           readOnly={!!p}
